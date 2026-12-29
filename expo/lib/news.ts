@@ -106,31 +106,6 @@ export function parseEspnNews(json: any, teamId?: string): Article[] {
   return newestFirst(out);
 }
 
-/** A feed as a relay hands it on, for where the feed itself cannot be asked (a browser). */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function parseRelayed(json: any, feed: Pick<Feed, "source" | "mention">): Article[] {
-  const out: Article[] = [];
-  for (const i of json?.items ?? []) {
-    const url = String(i?.link ?? "").replace(/[?&]at_medium=.*$/, "");
-    // The relay gives the time in UTC without saying so.
-    const date = new Date(`${String(i?.pubDate ?? "").replace(" ", "T")}Z`);
-    if (!i?.title || !/^https:\/\//.test(url) || Number.isNaN(date.getTime())) continue;
-    const summary = text(i.description).slice(0, 300);
-    if (feed.mention && !feed.mention.test(`${text(i.title)} ${summary}`)) continue;
-    const picture = i.thumbnail || i.enclosure?.link || i.enclosure?.thumbnail;
-    out.push({
-      id: String(i.guid || url),
-      title: text(i.title),
-      summary: summary && summary !== text(i.title) ? summary : undefined,
-      url,
-      image: picture ? String(picture).replace("/standard/240/", "/standard/624/") : undefined,
-      published: date.toISOString(),
-      source: feed.source,
-    });
-  }
-  return newestFirst(out);
-}
-
 function newestFirst(list: Article[]): Article[] {
   const seen = new Set<string>();
   return list
@@ -139,23 +114,15 @@ function newestFirst(list: Article[]): Article[] {
 }
 
 async function fetchFeed(feed: Feed): Promise<Article[]> {
-  // A phone asks the feed itself. A browser is not let in, so there the same feed is asked for through a relay.
-  for (const url of [feed.url, `https://api.allorigins.win/raw?url=${encodeURIComponent(feed.url)}`]) {
-    try {
-      const res = await fetch(url);
-      if (!res.ok) continue;
-      const found = parseFeed(await res.text(), feed);
-      if (found.length) return found;
-    } catch {
-      // The next way round follows.
-    }
-  }
-  const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed.url)}`);
+  const res = await fetch(feed.url);
   if (!res.ok) throw new Error(`Request failed: ${res.status}`);
-  return parseRelayed(await res.json(), feed);
+  return parseFeed(await res.text(), feed);
 }
 
-/** Every source's stories as one list, newest first. The score feed's own stories only when no source answers. */
+/**
+ * Every source's stories as one list, newest first, asked for from the phone itself. A browser is not let in to
+ * these feeds: there the app's own server gathers them (see useNews). The score feed's stories are the last resort.
+ */
 export async function fetchNews(club: Club): Promise<Article[]> {
   const answers = await Promise.allSettled(feeds[club.key].map(fetchFeed));
   const found = newestFirst(answers.flatMap((a) => (a.status === "fulfilled" ? a.value : []))).slice(0, 40);

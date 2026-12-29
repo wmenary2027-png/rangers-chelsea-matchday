@@ -10,6 +10,7 @@ import { useLayoutEffect } from "react";
 import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { LovableApiGate } from "../components/lovable-api-gate";
 import { LovablePreviewErrorReporter } from "../components/lovable-preview-error-reporter";
 import { isEmbeddedWeb, LovablePreviewSafeArea } from "../components/lovable-preview-safe-area";
 import { LovablePreviewTextSelection } from "../components/lovable-preview-text-selection";
@@ -92,6 +93,7 @@ export default function RootLayout() {
                 <ClubProvider>
                 <MatchAlerts />
                 <ExpandHost>
+                  <LovableApiGate>
                   <Stack
                     screenOptions={{
                       headerShown: false,
@@ -104,6 +106,7 @@ export default function RootLayout() {
                     <Stack.Screen name="player/[club]/[id]" options={{ headerShown: true, title: "Player" }} />
                     <Stack.Screen name="watch/[id]" options={{ headerShown: true, title: "Highlights" }} />
                   </Stack>
+                  </LovableApiGate>
                 </ExpandHost>
                 </ClubProvider>
                 <ToastHost />

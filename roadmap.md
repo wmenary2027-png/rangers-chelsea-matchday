@@ -6,4 +6,5 @@
 - [ ] Match stats: five cup and European qualifying matches have no possession or shot counts in any free source
 - [ ] A few players (such as Rydnn McGuire, Kyle Glasgow) have no photo in any source
 - [ ] Goal and full-time alerts with the app closed (user chose to set up a free Firebase account; needs a small server beside the app)
-- [ ] News in the browser preview: needs the app's own relay (comes with the server piece); phones read the feeds directly
+- [ ] Confirm the preview's news shows today's headlines once the server piece is live (checked here with a stand-in for its address)
+- [ ] Closed-app alerts, remaining: user connects Firebase; then store each phone's alert address, watch live matches on a schedule and send; Android needs the Firebase app file, iPhone needs an Apple developer key

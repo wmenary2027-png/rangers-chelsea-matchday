@@ -28,3 +28,5 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+- The web app at the project root exists only as the phone app's server (`src/routes/api/public/`); it has no pages of its own. Why: browsers and closed-app alerts need a server, the screens all live in `expo/`.
+- News is read from the papers' feeds directly on a phone; in a browser the feeds refuse, so Quick view asks the server's `getClubNews` operation. Never route news through third-party relay sites: they rate-limit and fail.

@@ -1,0 +1,25 @@
+// lovable-skill: expo-backend-api@14. Generated from src/routes/api/public/ by `bun run gen:api`; do not edit.
+import { api, setTokenProvider } from "./lovable-api";
+import { getAccessToken } from "./api-auth";
+
+export { ApiError } from "./lovable-api";
+
+setTokenProvider(getAccessToken);
+
+export interface GetClubNewsInput {
+  club: "rangers" | "chelsea";
+}
+export interface GetClubNewsOutput {
+  articles: {
+    id: string;
+    title: string;
+    summary?: string;
+    url: string;
+    image?: string;
+    published: string;
+    source: string;
+  }[];
+}
+export function getClubNews(input: GetClubNewsInput): Promise<GetClubNewsOutput> {
+  return api.get<GetClubNewsOutput>(`/api/public/news` + "?input=" + encodeURIComponent(JSON.stringify(input)));
+}

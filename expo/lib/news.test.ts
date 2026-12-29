@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { parseEspnNews, parseFeed, parseRelayed } from "./news";
+import { parseEspnNews, parseFeed } from "./news";
 
 const bbc = { source: "BBC Sport" };
 
@@ -33,17 +33,6 @@ test("a story without a link or a date is left out", () => {
     articles: [{ id: 5, headline: "Signed", description: "More", published: "2026-12-27T10:00:00Z", links: { web: { href: "https://www.espn.com/x" } } }],
   });
   expect(ok[0]).toMatchObject({ title: "Signed", summary: "More", source: "ESPN" });
-});
-
-test("relayed BBC headlines read the time as UTC", () => {
-  const [a] = parseRelayed(
-    {
-    items: [{ title: "Derby day", pubDate: "2026-12-27 13:23:22", link: "https://www.bbc.co.uk/sport/articles/x?at_medium=RSS", guid: "g", thumbnail: "", description: "Derby day" }],
-    },
-    bbc,
-  );
-  expect(a).toMatchObject({ published: "2026-12-27T13:23:22.000Z", url: "https://www.bbc.co.uk/sport/articles/x", source: "BBC Sport" });
-  expect(a.image).toBeUndefined();
 });
 
 test("a local paper's feed keeps only the stories that name the club", () => {

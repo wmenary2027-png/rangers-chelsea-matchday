@@ -1,16 +1,32 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
+
+import { getClubNews } from "./api.gen";
 
 import { type ClubKey, clubs } from "./football";
+import { isBackendAvailable } from "./lovable-api";
 import { type Article, fetchNews } from "./news";
 
 const FRESH_MS = 10 * 60_000;
-const key = (club: ClubKey) => `news:v3:${club}`;
+const key = (club: ClubKey) => `news:v4:${club}`;
 
 interface Saved {
   articles: Article[];
   at: number;
+}
+
+/** A phone reads the papers' feeds itself. A browser is refused by them, so there the app's server gathers them. */
+async function load(club: ClubKey): Promise<Article[]> {
+  if (Platform.OS === "web" && isBackendAvailable()) {
+    try {
+      const { articles } = await getClubNews({ club });
+      if (articles.length) return articles;
+    } catch {
+      // The feeds are tried directly below.
+    }
+  }
+  return fetchNews(clubs[club]);
 }
 
 const memory: Partial<Record<ClubKey, Saved>> = {};
@@ -47,7 +63,7 @@ export function useNews(club: ClubKey): { articles: Article[]; loading: boolean;
       forced.current = false;
       if (current) setLoading(true);
       try {
-        const articles = await fetchNews(clubs[club]);
+        const articles = await load(club);
         const next = { articles, at: Date.now() };
         keep(next);
         AsyncStorage.setItem(key(club), JSON.stringify(next)).catch(() => {});
