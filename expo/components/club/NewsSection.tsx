@@ -41,7 +41,9 @@ function Lead({ article, now }: { article: Article; now: number }) {
       >
         {article.title}
       </RNText>
-      <RNText style={{ fontSize: 13, lineHeight: 18, color: cover.inkMuted, marginTop: 4 }}>{ago(article.published, now)}</RNText>
+      <RNText style={{ fontSize: 13, lineHeight: 18, color: cover.inkMuted, marginTop: 4 }}>
+        {ago(article.published, now)}, {article.source}
+      </RNText>
     </Pressable>
   );
 }
@@ -62,7 +64,7 @@ function Row({ article, now }: { article: Article; now: number }) {
           {article.title}
         </Text>
         <Text numberOfLines={1} className="text-[13px] leading-[18px] text-muted-foreground">
-          {ago(article.published, now)}
+          {ago(article.published, now)}, {article.source}
         </Text>
       </View>
     </Pressable>
@@ -108,7 +110,7 @@ export function NewsSection({ above }: { above: ReactNode }) {
       keyOf={(article) => article.id}
       separator={false}
       empty=""
-      note={first ? `Headlines from ${first.source}. Stories open on its website.` : " "}
+      note={first ? "Stories open on the website of whoever wrote them. New ones arrive every ten minutes." : " "}
     />
   );
 }

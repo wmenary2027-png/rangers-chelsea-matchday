@@ -6,7 +6,7 @@ import { type ClubKey, clubs } from "./football";
 import { type Article, fetchNews } from "./news";
 
 const FRESH_MS = 10 * 60_000;
-const key = (club: ClubKey) => `news:v2:${club}`;
+const key = (club: ClubKey) => `news:v3:${club}`;
 
 interface Saved {
   articles: Article[];

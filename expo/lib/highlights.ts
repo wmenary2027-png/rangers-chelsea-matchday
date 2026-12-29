@@ -128,18 +128,38 @@ export function pickHighlight(match: Match, videos: Video[], now: number): Video
 export const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 export const thumbnailUrl = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 
-/** Asks YouTube for the match's highlights. Throws when YouTube cannot be reached from here. */
-export async function findHighlight(match: Match, now = Date.now()): Promise<Video | undefined> {
+/** Asks YouTube for videos. Throws when YouTube cannot be reached from here (a browser is refused). */
+export async function searchVideos(query: string): Promise<Video[]> {
   const res = await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       context: { client: { clientName: "MWEB", clientVersion: "2.20240101.00.00", hl: "en", gl: "GB" } },
-      query: highlightsQuery(match),
+      query,
       // Videos only.
       params: "EgIQAQ%3D%3D",
     }),
   });
   if (!res.ok) throw new Error(`YouTube ${res.status}`);
-  return pickHighlight(match, parseVideos(await res.json()), now);
+  return parseVideos(await res.json());
+}
+
+/** Asks YouTube for the match's highlights. Throws when YouTube cannot be reached from here. */
+export async function findHighlight(match: Match, now = Date.now()): Promise<Video | undefined> {
+  return pickHighlight(match, await searchVideos(highlightsQuery(match)), now);
+}
+
+const notFootage = /reaction|reacts|watchalong|efootball|ea fc|fifa \d|fc ?2\d|pes \d|podcast|quiz|recreat|lego|trailer/i;
+
+/**
+ * The video of a moment from the past: the first on YouTube's list whose title has every word asked for
+ * (each entry of `must` is a set of alternatives), that is neither a short nor a whole match.
+ */
+export function pickClassic(videos: Video[], must: string[][]): Video | undefined {
+  return videos.find((video) => {
+    const title = plain(video.title);
+    if (notFootage.test(title)) return false;
+    if (video.seconds !== undefined && (video.seconds < 20 || video.seconds > 75 * 60)) return false;
+    return must.every((any) => any.some((word) => title.includes(plain(word))));
+  });
 }

@@ -1,40 +1,153 @@
+import { Image } from "expo-image";
+import { router } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import type { ReactNode } from "react";
-import { Text as RNText, View } from "react-native";
+import { Pressable, Text as RNText, View } from "react-native";
 
 import { ClubScreen, SectionTitle } from "@/components/match/ClubScreen";
 import { Text } from "@/components/ui/Text";
 import { useClub } from "@/lib/club";
+import type { Classic } from "@/lib/classics";
 import type { ClubKey } from "@/lib/football";
+import { thumbnailUrl } from "@/lib/highlights";
 import { histories } from "@/lib/history";
 import { type Honour, newMoments } from "@/lib/honours";
+import { type Manager, managers, type Scorer, tenure, topScorers } from "@/lib/people";
+import { symbolProps } from "@/lib/symbols";
+import { useClassics, usePortraits } from "@/lib/useHistoryExtras";
 import { useHonours } from "@/lib/useHonours";
+import { wikiImageHeaders } from "@/lib/wikipedia";
 import { cover, fonts } from "@/lib/theme";
 
 type Line =
   | { kind: "title"; id: string; text: string }
   | { kind: "honour"; id: string; name: string; count: number; latest: string }
   | { kind: "moment"; id: string; year: string; text: string }
-  | { kind: "note"; id: string; text: string };
+  | { kind: "note"; id: string; text: string }
+  | { kind: "classic"; id: string; classic: Classic }
+  | { kind: "scorer"; id: string; rank: number; scorer: Scorer; photo?: string }
+  | { kind: "manager"; id: string; manager: Manager; photo?: string };
 
-function lines(club: ClubKey, honours: Honour[], checkedAt?: number): Line[] {
+function lines(club: ClubKey, honours: Honour[], videos: Classic[], photos: Record<string, string>, checkedAt?: number): Line[] {
   const h = histories[club];
   const checked = checkedAt
     ? `Counts read from Wikipedia on ${new Date(checkedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.`
     : `Major honours, checked ${h.checked}.`;
+  const story = [...h.moments, ...newMoments(club, honours)];
   return [
     { kind: "title", id: "t-honours", text: "Honours" },
     ...honours.map((x): Line => ({ kind: "honour", id: `h-${x.name}`, ...x })),
     { kind: "note", id: "n-honours", text: checked },
+    { kind: "title", id: "t-classics", text: "Classic moments" },
+    ...videos.map((classic): Line => ({ kind: "classic", id: classic.id, classic })),
+    { kind: "title", id: "t-scorers", text: "All-time top goalscorers" },
+    ...topScorers[club].map((scorer, i): Line => ({ kind: "scorer", id: `s-${scorer.title}`, rank: i + 1, scorer, photo: photos[scorer.title] })),
+    { kind: "note", id: "n-scorers", text: "Goals in competitive matches." },
     { kind: "title", id: "t-story", text: "The story so far" },
-    ...h.moments.map((x): Line => ({ kind: "moment", id: `m-${x.year}`, ...x })),
-    ...newMoments(club, honours).map((x, i): Line => ({ kind: "moment", id: `new-${i}`, ...x })),
+    ...story.map((x, i): Line => ({ kind: "moment", id: `m-${i}`, ...x })),
+    { kind: "title", id: "t-managers", text: "Managers" },
+    ...managers[club].map((manager, i): Line => ({ kind: "manager", id: `mg-${i}`, manager, photo: photos[manager.title] })),
   ];
+}
+
+function initials(name: string): string {
+  const parts = name.split(" ").filter(Boolean);
+  return `${parts[0]?.[0] ?? ""}${parts.length > 1 ? parts[parts.length - 1][0] : ""}`.toUpperCase();
+}
+
+/** A person from the club's past: his picture where one is known, else his initials. */
+function Portrait({ name, photo, size }: { name: string; photo?: string; size: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden" }} className="items-center justify-center bg-muted">
+      {photo ? (
+        <Image
+          source={{ uri: photo, headers: wikiImageHeaders }}
+          style={{ width: size, height: size }}
+          contentFit="cover"
+          contentPosition="top"
+          transition={200}
+        />
+      ) : (
+        <Text style={{ fontFamily: fonts.display, fontSize: size * 0.38, lineHeight: size * 0.5 }} className="text-primary">
+          {initials(name)}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function ClassicRow({ classic }: { classic: Classic }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${classic.year}, ${classic.title}. Plays the video`}
+      onPress={() => router.push({ pathname: "/watch/[id]", params: { id: classic.video, title: classic.year } })}
+      className="min-h-[84px] flex-row items-center gap-item px-margin py-stack active:bg-secondary"
+    >
+      <View className="h-[68px] w-[120px] items-center justify-center overflow-hidden rounded-control bg-muted">
+        <Image source={{ uri: thumbnailUrl(classic.video) }} style={{ width: 120, height: 68 }} contentFit="cover" transition={200} />
+        <View style={{ backgroundColor: cover.scrim }} className="absolute h-[28px] w-[28px] items-center justify-center rounded-full">
+          <SymbolView {...symbolProps("play.fill")} size={16} tintColor={cover.ink} />
+        </View>
+      </View>
+      <View className="flex-1">
+        <Text numberOfLines={3} className="text-[17px] font-semibold leading-[22px]">
+          {classic.title}
+        </Text>
+        <Text className="text-[13px] leading-[18px] text-muted-foreground">{classic.year}</Text>
+      </View>
+    </Pressable>
+  );
 }
 
 function Row({ line }: { line: Line }) {
   if (line.kind === "title") return <SectionTitle>{line.text}</SectionTitle>;
   if (line.kind === "note") {
     return <Text className="px-margin pt-stack text-[13px] leading-[18px] text-muted-foreground">{line.text}</Text>;
+  }
+  if (line.kind === "classic") return <ClassicRow classic={line.classic} />;
+  if (line.kind === "scorer") {
+    const { scorer } = line;
+    return (
+      <View
+        accessible
+        accessibilityLabel={`${line.rank}, ${scorer.name}, ${scorer.goals} goals, ${scorer.years}`}
+        className="min-h-[64px] flex-row items-center gap-item px-margin py-stack"
+      >
+        <Portrait name={scorer.name} photo={line.photo} size={44} />
+        <View className="flex-1">
+          <Text numberOfLines={1} className="text-[17px] font-semibold leading-[22px]">
+            {scorer.name}
+          </Text>
+          <Text className="text-[13px] leading-[18px] text-muted-foreground">{scorer.years}</Text>
+        </View>
+        <Text style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 34, fontVariant: ["tabular-nums"] }} className="text-primary">
+          {scorer.goals}
+        </Text>
+      </View>
+    );
+  }
+  if (line.kind === "manager") {
+    const { manager } = line;
+    const years = manager.caretaker ? `${tenure(manager)}, caretaker` : tenure(manager);
+    return (
+      <View
+        accessible
+        accessibilityLabel={`${manager.name}, ${years}. ${manager.won.length ? `Won ${manager.won.join(", ")}` : "No major trophy"}`}
+        className="min-h-[72px] flex-row items-start gap-item px-margin py-stack"
+      >
+        <Portrait name={manager.name} photo={line.photo} size={52} />
+        <View className="flex-1">
+          <Text className="text-[17px] font-semibold leading-[22px]">{manager.name}</Text>
+          <Text className="text-[13px] leading-[18px] text-muted-foreground">{years}</Text>
+          {manager.won.map((w) => (
+            <Text key={w} className="text-[15px] leading-[20px]">
+              {w}
+            </Text>
+          ))}
+        </View>
+      </View>
+    );
   }
   const figure = line.kind === "honour" ? String(line.count) : line.year;
   return (
@@ -79,6 +192,8 @@ function Cover() {
 export function HistorySection({ above }: { above: ReactNode }) {
   const { club: selected } = useClub();
   const { honours, checkedAt } = useHonours(selected.key);
+  const videos = useClassics(selected.key);
+  const photos = usePortraits(selected.key);
   return (
     <ClubScreen<Line>
       above={above}
@@ -86,11 +201,12 @@ export function HistorySection({ above }: { above: ReactNode }) {
       lead={(_, club) => (
         <Text className="px-margin pt-group text-[17px] leading-[24px]">{histories[club.key].intro}</Text>
       )}
-      rows={(_, club) => lines(club.key, honours, checkedAt)}
+      rows={(_, club) => (club.key === selected.key ? lines(club.key, honours, videos, photos, checkedAt) : [])}
       renderRow={(line) => <Row line={line} />}
       keyOf={(line) => line.id}
       separator={false}
       empty=""
+      note="Managers and scorers from the clubs' records on Wikipedia, checked December 2026. Videos from YouTube."
     />
   );
 }

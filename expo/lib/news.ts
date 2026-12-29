@@ -1,4 +1,4 @@
-// Club headlines: BBC Sport's feed for the club, or the score feed's own stories where the BBC cannot be reached.
+// Club headlines gathered from several newspapers' and broadcasters' feeds for the club.
 // No react-native imports: tested with bun.
 import type { Club, ClubKey } from "./football";
 
@@ -14,11 +14,26 @@ export interface Article {
   source: string;
 }
 
-const bbcTeams: Record<ClubKey, string> = { rangers: "rangers", chelsea: "chelsea" };
-
-export function bbcUrl(club: ClubKey): string {
-  return `https://feeds.bbci.co.uk/sport/football/teams/${bbcTeams[club]}/rss.xml`;
+export interface Feed {
+  url: string;
+  source: string;
+  /** A busy local feed also carries the neighbours' stories: keep the ones that name the club. */
+  mention?: RegExp;
 }
+
+/** Where each club's headlines are gathered from, so there is something new most hours of the day. */
+export const feeds: Record<ClubKey, Feed[]> = {
+  rangers: [
+    { url: "https://feeds.bbci.co.uk/sport/football/teams/rangers/rss.xml", source: "BBC Sport" },
+    { url: "https://www.dailyrecord.co.uk/all-about/rangers-fc?service=rss", source: "Daily Record", mention: /rangers|ibrox|\bgers\b/i },
+    { url: "https://www.theguardian.com/football/rangers/rss", source: "The Guardian", mention: /rangers|ibrox/i },
+  ],
+  chelsea: [
+    { url: "https://feeds.bbci.co.uk/sport/football/teams/chelsea/rss.xml", source: "BBC Sport" },
+    { url: "https://www.football.london/chelsea-fc/?service=rss", source: "football.london", mention: /chelsea|stamford bridge|\bblues\b/i },
+    { url: "https://www.theguardian.com/football/chelsea/rss", source: "The Guardian", mention: /chelsea|stamford bridge/i },
+  ],
+};
 
 export function espnNewsUrl(club: Club): string {
   return `https://site.api.espn.com/apis/site/v2/sports/soccer/${club.league}/news?team=${club.teamId}&limit=25`;
@@ -32,7 +47,7 @@ function text(raw: string | undefined): string {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&#0?39;|&apos;|&#x27;|&#8217;|&#8216;/g, "'")
     .trim();
 }
 
@@ -40,7 +55,7 @@ function tag(item: string, name: string): string | undefined {
   return new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`).exec(item)?.[1];
 }
 
-export function parseBbc(xml: string): Article[] {
+export function parseFeed(xml: string, feed: Pick<Feed, "source" | "mention">): Article[] {
   const out: Article[] = [];
   for (const [, item] of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const title = text(tag(item, "title"));
@@ -48,8 +63,12 @@ export function parseBbc(xml: string): Article[] {
     const date = new Date(text(tag(item, "pubDate")));
     if (!title || !/^https:\/\//.test(url) || Number.isNaN(date.getTime())) continue;
     const summary = text(tag(item, "description"));
-    // The feed's picture is a thumbnail; the same picture is served larger.
-    const image = /<media:thumbnail[^>]*url="([^"]+)"/.exec(item)?.[1]?.replace("/standard/240/", "/standard/624/");
+    if (feed.mention && !feed.mention.test(`${title} ${summary}`)) continue;
+    // The BBC's picture is a thumbnail; the same picture is served larger.
+    const image = /<(?:media:content|media:thumbnail|enclosure)[^>]*url="([^"]+)"/
+      .exec(item)?.[1]
+      ?.replace(/&amp;/g, "&")
+      .replace("/standard/240/", "/standard/624/");
     out.push({
       id: text(tag(item, "guid")) || url,
       title,
@@ -57,7 +76,7 @@ export function parseBbc(xml: string): Article[] {
       url,
       image,
       published: date.toISOString(),
-      source: "BBC Sport",
+      source: feed.source,
     });
   }
   return newestFirst(out);
@@ -87,24 +106,26 @@ export function parseEspnNews(json: any, teamId?: string): Article[] {
   return newestFirst(out);
 }
 
-/** The BBC's feed as a relay hands it on, for where the feed itself cannot be asked (a browser). */
+/** A feed as a relay hands it on, for where the feed itself cannot be asked (a browser). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function parseRelayed(json: any): Article[] {
+export function parseRelayed(json: any, feed: Pick<Feed, "source" | "mention">): Article[] {
   const out: Article[] = [];
   for (const i of json?.items ?? []) {
     const url = String(i?.link ?? "").replace(/[?&]at_medium=.*$/, "");
     // The relay gives the time in UTC without saying so.
     const date = new Date(`${String(i?.pubDate ?? "").replace(" ", "T")}Z`);
     if (!i?.title || !/^https:\/\//.test(url) || Number.isNaN(date.getTime())) continue;
-    const summary = text(i.description);
+    const summary = text(i.description).slice(0, 300);
+    if (feed.mention && !feed.mention.test(`${text(i.title)} ${summary}`)) continue;
+    const picture = i.thumbnail || i.enclosure?.link || i.enclosure?.thumbnail;
     out.push({
       id: String(i.guid || url),
       title: text(i.title),
       summary: summary && summary !== text(i.title) ? summary : undefined,
       url,
-      image: i.thumbnail ? String(i.thumbnail).replace("/standard/240/", "/standard/624/") : undefined,
+      image: picture ? String(picture).replace("/standard/240/", "/standard/624/") : undefined,
       published: date.toISOString(),
-      source: "BBC Sport",
+      source: feed.source,
     });
   }
   return newestFirst(out);
@@ -117,25 +138,28 @@ function newestFirst(list: Article[]): Article[] {
     .sort((a, b) => b.published.localeCompare(a.published));
 }
 
+async function fetchFeed(feed: Feed): Promise<Article[]> {
+  // A phone asks the feed itself. A browser is not let in, so there the same feed is asked for through a relay.
+  for (const url of [feed.url, `https://api.allorigins.win/raw?url=${encodeURIComponent(feed.url)}`]) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      const found = parseFeed(await res.text(), feed);
+      if (found.length) return found;
+    } catch {
+      // The next way round follows.
+    }
+  }
+  const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed.url)}`);
+  if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+  return parseRelayed(await res.json(), feed);
+}
+
+/** Every source's stories as one list, newest first. The score feed's own stories only when no source answers. */
 export async function fetchNews(club: Club): Promise<Article[]> {
-  try {
-    const res = await fetch(bbcUrl(club.key));
-    if (res.ok) {
-      const found = parseBbc(await res.text());
-      if (found.length) return found;
-    }
-  } catch {
-    // A browser is not let in to the BBC's feed: there the same feed is asked for through a relay.
-  }
-  try {
-    const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(bbcUrl(club.key))}`);
-    if (res.ok) {
-      const found = parseRelayed(await res.json());
-      if (found.length) return found;
-    }
-  } catch {
-    // The relay is a convenience; the score feed's stories are the last resort.
-  }
+  const answers = await Promise.allSettled(feeds[club.key].map(fetchFeed));
+  const found = newestFirst(answers.flatMap((a) => (a.status === "fulfilled" ? a.value : []))).slice(0, 40);
+  if (found.length) return found;
   const res = await fetch(espnNewsUrl(club));
   if (!res.ok) throw new Error(`Request failed: ${res.status}`);
   return parseEspnNews(await res.json(), club.teamId);
