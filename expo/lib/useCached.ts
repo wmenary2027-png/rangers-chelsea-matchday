@@ -2,10 +2,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 
-import { getTvPage } from "./api.gen";
+import { getClubFitness, getTvPage } from "./api.gen";
 import { type ClubKey, fetchBoard, fetchTeam, liveTable, type Match, type TableRow, type Team } from "./football";
 import { isBackendAvailable } from "./lovable-api";
-import { type Absence, absencesUrl, type Moves, movesUrl, parseAbsences, parseMoves } from "./transfermarkt";
+import { type Absence, absencesUrl, FITNESS_URL, type FitnessNote, fitnessNotes, mergeAbsences, type Moves, movesInPounds, movesUrl, RATE_URL, USUAL_RATE, parseAbsences, parseFitness, parseMoves } from "./transfermarkt";
 import { type Listing, parseTv, TV_PAGE } from "./tv";
 
 interface Saved<T> {
@@ -100,15 +100,41 @@ async function page(url: string): Promise<string> {
   return res.text();
 }
 
-/** Who the club is without through injury or suspension. */
+/** Today's euro to pound rate, or the usual one when it cannot be read, so a fee is never left in euros. */
+async function poundRate(): Promise<number> {
+  try {
+    const rate = Number((JSON.parse(await page(RATE_URL)) as { rates?: { GBP?: number } }).rates?.GBP);
+    return rate > 0.5 && rate < 1.5 ? rate : USUAL_RATE;
+  } catch {
+    return USUAL_RATE;
+  }
+}
+
+/** The Premier League's own daily fitness notes, which only cover Chelsea. A browser is refused by them, so there the server passes them on. */
+async function fitness(club: ClubKey): Promise<Absence[]> {
+  if (club !== "chelsea") return [];
+  let notes: FitnessNote[];
+  if (Platform.OS !== "web") notes = fitnessNotes(JSON.parse(await page(FITNESS_URL)), "Chelsea");
+  else if (isBackendAvailable()) notes = (await getClubFitness()).players;
+  else return [];
+  return parseFitness(notes, new Date());
+}
+
+/** Who the club is without through injury or suspension, and who is a doubt. */
 export function useAbsences(club: ClubKey): Cached<Absence[]> {
-  return useCached(`absences:${club}`, 3 * HOUR, async () => parseAbsences(await page(absencesUrl(club))));
+  return useCached(`absences:v2:${club}`, HOUR, async () => {
+    // Two sources, as either can lag a day behind the club's own news. One failing leaves the other's list.
+    const [listed, noted] = await Promise.allSettled([page(absencesUrl(club)).then(parseAbsences), fitness(club)]);
+    if (listed.status === "rejected" && noted.status === "rejected") throw new Error("No injury news could be read");
+    return mergeAbsences(listed.status === "fulfilled" ? listed.value : [], noted.status === "fulfilled" ? noted.value : []);
+  });
 }
 
 /** This season's signings and departures. */
 export function useMoves(club: ClubKey): Cached<Moves> {
-  return useCached(`moves:${club}`, 6 * HOUR, async () => {
-    const moves = parseMoves(await page(movesUrl(club, new Date())));
+  return useCached(`moves:v2:${club}`, 6 * HOUR, async () => {
+    const [listed, rate] = await Promise.all([page(movesUrl(club, new Date())), poundRate()]);
+    const moves = movesInPounds(parseMoves(listed), rate);
     // A page that could not be read as a list of moves is a failure, not a club that did no business.
     if (moves.in.length + moves.out.length === 0) throw new Error("No transfers could be read");
     return moves;

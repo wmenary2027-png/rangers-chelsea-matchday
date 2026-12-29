@@ -26,7 +26,7 @@ function lines(data: ClubData, absences: Absence[]): Line[] {
   const squad = data.squad ?? [];
   const find = (name: string) => squad.find((p) => samePlayer(p.name, name));
   if (absences.length && squad.length) {
-    out.push({ kind: "title", id: "t-out", text: "Injured and suspended" });
+    out.push({ kind: "title", id: "t-out", text: "Injured, suspended and doubtful" });
     for (const absence of absences) out.push({ kind: "out", id: `out-${absence.name}`, absence, player: find(absence.name) });
   }
   let group = "";
@@ -77,13 +77,13 @@ function OutRow({ absence, player, club }: { absence: Absence; player?: Player; 
           {absence.name}
         </Text>
         <Text numberOfLines={1} className="text-[13px] leading-[18px] text-muted-foreground">
-          {absence.kind === "suspension" ? `Suspended. ${absence.reason}` : absence.reason}
+          {absence.kind === "suspension" ? `Suspended. ${absence.reason}` : absence.kind === "doubt" ? `Doubtful. ${absence.reason}` : absence.reason}
         </Text>
       </View>
       <Text className="max-w-[112px] text-right text-[13px] leading-[18px] text-muted-foreground">{back}</Text>
     </>
   );
-  const label = `${absence.name}, ${absence.kind === "suspension" ? "suspended" : "injured"}, ${absence.reason}, ${back}`;
+  const label = `${absence.name}, ${absence.kind === "suspension" ? "suspended" : absence.kind === "doubt" ? "doubtful" : "injured"}, ${absence.reason}, ${back}`;
   const row = "min-h-[64px] flex-row items-center gap-item px-margin py-stack";
   return player ? (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => router.push(`/player/${club}/${player.id}`)} className={`${row} active:bg-secondary`}>
@@ -130,7 +130,7 @@ function PlayerRow({ player, club, out }: { player: Player; club: ClubKey; out?:
           {player.name}
         </Text>
         <Text numberOfLines={1} className="text-[13px] leading-[18px] text-muted-foreground">
-          {out ? `${out.kind === "suspension" ? "Suspended" : "Injured"}. ${detail}` : player.injured ? `Injured. ${detail}` : detail}
+          {out ? `${out.kind === "suspension" ? "Suspended" : out.kind === "doubt" ? "Doubtful" : "Injured"}. ${detail}` : player.injured ? `Injured. ${detail}` : detail}
         </Text>
       </View>
       <View className="items-end">
@@ -162,7 +162,7 @@ export function SquadSection({ above }: { above: ReactNode }) {
           <PlayerRow player={line.player} club={club.key} out={line.out} />
         )
       }
-      note={absences.value?.length ? "Injuries and suspensions as listed by Transfermarkt." : undefined}
+      note={absences.value?.length ? (club.key === "chelsea" ? "Injuries and suspensions from Transfermarkt and the Premier League's daily fitness notes." : "Injuries and suspensions as listed by Transfermarkt.") : undefined}
       keyOf={(line) => line.id}
       separator={false}
       empty="The squad will appear here once it is announced."

@@ -76,6 +76,62 @@
       }
     },
     {
+      "name": "getClubFitness",
+      "method": "GET",
+      "path": "/api/public/fitness",
+      "file": "src/routes/api/public/fitness.ts",
+      "public": true,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "players": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "first": {
+                  "type": "string"
+                },
+                "second": {
+                  "type": "string"
+                },
+                "web": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "news": {
+                  "type": "string"
+                },
+                "chance": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "first",
+                "second",
+                "web",
+                "status",
+                "news",
+                "chance"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "players"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "getClubNews",
       "method": "GET",
       "path": "/api/public/news",
@@ -182,6 +238,7 @@
     "src/lib/news-feeds.server.ts": "sha256:09c6d2d42c652e01a72e842536e1d282f3136ede4583f0c0635a029b3f2b87ea",
     "src/lib/supabase-auth-api.server.ts": "sha256:c86f204e028cd834405e3e73045f139f12f423650c89774eb2a4857ccac9904e",
     "src/routes/api/public/alerts.ts": "sha256:321456a1a3c1866d3469329dd7d93b6a04d1cec8b8eba141a709cb3e7427c555",
+    "src/routes/api/public/fitness.ts": "sha256:6d671bb3099c548a293c03f87f236cc00094168ebab8b70e56ad894a5b07f96e",
     "src/routes/api/public/jobs/match-alerts.ts": "sha256:05496f7b619290125dfb3ea9dd7e1d3de9c130e145010f8f33ebc0b8a246d45b",
     "src/routes/api/public/news.ts": "sha256:9ed1b7bfb82d24416d28fd52bf5e83cf7736b1fed8fd24bd80c0ffac3909044f",
     "src/routes/api/public/tv.ts": "sha256:ae015a6a3d639b223cddb96df5552b25cdc213c8ba43d78c8d66ab871ade48a5",

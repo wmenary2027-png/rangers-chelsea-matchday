@@ -12,3 +12,6 @@
 - [ ] Mute a match: confirm on a real Android phone that a muted match stays silent with the app closed
 - [ ] Watch a real match day to confirm: live table moving with scores, red card, half time and line-up alerts
 - [ ] Watch live in the preview needs the server published once (phones read the TV listing themselves)
+- [x] Transfer fees shown in pounds, not euros
+- [x] Injuries: Chelsea also read from the Premier League fitness notes, doubts listed
+- [ ] Classic moments: many more videos for both clubs (hours of content)

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { homeLeague, liveTable, type Match, parseMeetings, record, type TableRow } from "./football";
 import { shareText } from "./share";
-import { backWords, parseAbsences, parseMoves, samePlayer, seasonYear } from "./transfermarkt";
+import { backWords, fitnessNotes, inPounds, mergeAbsences, parseAbsences, parseFitness, parseMoves, samePlayer, seasonYear } from "./transfermarkt";
 
 const row = (teamId: string, rank: number, points: number, gd: number, played = 19): TableRow => ({
   rank, teamId, name: teamId, played, won: 0, drawn: 0, lost: 0, goalDifference: gd > 0 ? `+${gd}` : String(gd), goalsFor: 20 + gd, goalsAgainst: 20, points,
@@ -89,4 +89,44 @@ test("a club's league is the competition it plays most that is not a cup", () =>
   const event = (slug: string, isTournament: boolean) => ({ league: { slug, abbreviation: slug, isTournament } });
   expect(homeLeague({ events: [event("eng.fa", true), event("eng.1", false), event("eng.1", false), event("uefa.champions", true)] })?.slug).toBe("eng.1");
   expect(homeLeague({ events: [event("eng.fa", true)] })).toBeUndefined();
+});
+
+test("a second source adds the injured and doubtful players the first one misses, and never those who left", () => {
+  const element = (first: string, second: string, web: string, status: string, news: string, chance: number | null, team = 7) => ({
+    first_name: first, second_name: second, web_name: web, status, news, chance_of_playing_next_round: chance, team,
+  });
+  const notes = fitnessNotes(
+    {
+      teams: [{ id: 7, name: "Chelsea" }, { id: 8, name: "Arsenal" }],
+      elements: [
+        element("Reece", "James", "James", "i", "Knee injury - Unknown return date", 0),
+        element("Marco", "Palestra", "Palestra", "i", "Unspecified injury - Expected back 10 Jan", 0),
+        element("João Pedro", "Junqueira de Jesus", "João Pedro", "d", "Knee injury - 75% chance of playing", 75),
+        element("Trevoh", "Chalobah", "Chalobah", "u", "Has joined Como permanently", 0),
+        element("Cole", "Palmer", "Palmer", "a", "", null),
+        element("Bukayo", "Saka", "Saka", "i", "Hamstring injury", 0, 8),
+      ],
+    },
+    "Chelsea",
+  );
+  const second = parseFitness(notes, new Date("2026-12-29T12:00:00Z"));
+  expect(second.map((a) => [a.name, a.kind, a.reason, a.back])).toEqual([
+    ["Reece James", "injury", "Knee injury", undefined],
+    ["Marco Palestra", "injury", "Unspecified injury", "2027-01-10"],
+    ["João Pedro", "doubt", "Knee injury", undefined],
+  ]);
+  const first = [{ name: "Reece James", kind: "injury" as const, reason: "Knee surgery", back: "2027-01-01" }];
+  const merged = mergeAbsences(first, second);
+  expect(merged.map((a) => [a.name, a.reason])).toEqual([["Reece James", "Knee surgery"], ["Marco Palestra", "Unspecified injury"], ["João Pedro", "Knee injury"]]);
+  expect(backWords(merged[2]!)).toBe("75% chance of playing");
+});
+
+test("transfer fees are said in pounds, never euros", () => {
+  expect(inPounds("€10.00M", 0.8)).toBe("£8M");
+  expect(inPounds("€10.75M", 0.8)).toBe("£8.6M");
+  expect(inPounds("€200.0K", 0.8)).toBe("£160K");
+  expect(inPounds("Loan fee: €1.30M", 0.8)).toBe("Loan fee: £1M");
+  expect(inPounds("€999K", 0.85)).toBe("£849K");
+  expect(inPounds("free transfer", 0.8)).toBe("free transfer");
+  expect(inPounds("€138.00M", 0.83415)).not.toContain("€");
 });

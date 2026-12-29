@@ -107,7 +107,7 @@ export default function TransfersScreen() {
         ListFooterComponent={
           moves ? (
             <Text className="px-margin pt-group text-center text-[13px] leading-[18px] text-muted-foreground">
-              This season's moves, loans included, as listed by Transfermarkt. Fees are its estimates, in euros.
+              This season's moves, loans included, as listed by Transfermarkt. Fees are its estimates, converted from euros to pounds at today's rate.
             </Text>
           ) : undefined
         }

@@ -27,6 +27,20 @@ export function followClubs(input: FollowClubsInput): Promise<FollowClubsOutput>
   return api.post<FollowClubsOutput>(`/api/public/alerts`, input);
 }
 
+export interface GetClubFitnessOutput {
+  players: {
+    first: string;
+    second: string;
+    web: string;
+    status: string;
+    news: string;
+    chance: number | null;
+  }[];
+}
+export function getClubFitness(): Promise<GetClubFitnessOutput> {
+  return api.get<GetClubFitnessOutput>(`/api/public/fitness`);
+}
+
 export interface GetClubNewsInput {
   club: "rangers" | "chelsea";
 }
