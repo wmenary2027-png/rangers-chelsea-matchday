@@ -14,7 +14,7 @@ import { useKits } from "@/lib/useKits";
 
 function SeasonRow({ season, artwork, kitWidth }: { season: KitSeason; artwork: Record<string, string>; kitWidth: number }) {
   return (
-    <View className="px-margin pt-group" accessible accessibilityLabel={`${season.season}: ${season.kits.map((k) => k.name).join(", ")} kits`}>
+    <View className="px-margin pt-group" accessible accessibilityLabel={season.recorded ? `${season.season}: the home colours recorded for that year` : `${season.season}: ${season.kits.map((k) => k.name).join(", ")} kits`}>
       <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 34, fontVariant: ["tabular-nums"] }}>
         {season.season}
       </Text>
@@ -22,7 +22,7 @@ function SeasonRow({ season, artwork, kitWidth }: { season: KitSeason; artwork: 
         {season.kits.map((kit) => (
           <View key={kit.name} className="items-center gap-stack">
             <KitFigure kit={kit} artwork={artwork} width={kitWidth} />
-            <Text className="text-[13px] leading-[18px] text-muted-foreground">{kit.name}</Text>
+            <Text className="text-[13px] leading-[18px] text-muted-foreground">{season.recorded ? "Home colours" : kit.name}</Text>
           </View>
         ))}
       </View>
@@ -91,7 +91,7 @@ export function KitsSection({ above }: { above: ReactNode }) {
       keyOf={(season) => season.season}
       separator={false}
       empty=""
-      note="Kits as drawn on Wikipedia. New seasons are added as they are announced."
+      note={club.key === "rangers" ? "Kits as drawn on Wikipedia. Where a season has no drawing, the home colours the club is recorded as wearing that year are shown. New seasons are added as they are announced." : "Kits as drawn on Wikipedia. New seasons are added as they are announced."}
     />
   );
 }

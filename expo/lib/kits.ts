@@ -18,6 +18,8 @@ export interface KitSeason {
   /** Such as 2026–27. */
   season: string;
   kits: Kit[];
+  /** True when no drawing of the season's kits exists and the home kit is drawn from the colours the club is recorded as wearing. */
+  recorded?: boolean;
 }
 
 const pages: Record<ClubKey, string> = { rangers: "Rangers F.C. season", chelsea: "Chelsea F.C. season" };
@@ -157,4 +159,43 @@ export function parseArtwork(json: Json): Record<string, string> {
     out[page.title.replace(/^File:/, "")] = typeof url === "string" ? url : "";
   }
   return out;
+}
+
+function plainKit(shirt: string, socks: string, shirtPattern = "", socksPattern = ""): Kit {
+  const sleeve = shirtPattern;
+  return {
+    name: "Home",
+    colors: { left_arm: shirt, body: shirt, right_arm: shirt, shorts: "#ffffff", socks },
+    patterns: { left_arm: sleeve, body: shirtPattern, right_arm: sleeve, shorts: "", socks: socksPattern },
+  };
+}
+
+const LIGHT_BLUE = "#7fb2e5";
+const ROYAL_BLUE = "#1b458f";
+
+/**
+ * Rangers' home kit in a season nobody has drawn, from the club's recorded colours: a lighter blue shirt and white
+ * shorts until 1921, hooped for four seasons from 1879; black socks from 1883 to 1888 and from 1896 on, with red
+ * tops from 1904; royal blue since 1921.
+ */
+export function rangersHomeOf(year: number): Kit {
+  const black = (year >= 1883 && year < 1888) || year >= 1896;
+  const socks = black ? "#000000" : LIGHT_BLUE;
+  const tops = year >= 1904 ? "_redtopl" : "";
+  if (year >= 1921) return plainKit(ROYAL_BLUE, "#000000", "", "_redtopl");
+  if (year >= 1879 && year < 1883) return plainKit(LIGHT_BLUE, socks, "_whitehoops");
+  return plainKit(LIGHT_BLUE, socks, "", tops);
+}
+
+/** The list with every season back to the club's first: a season without a drawing gets the recorded home kit. */
+export function fillSeasons(club: ClubKey, seasons: KitSeason[], now: number): KitSeason[] {
+  if (club !== "rangers" || seasons.length === 0) return seasons;
+  const drawn = new Set(seasons.map((s) => s.season));
+  const filled = [...seasons.filter((s) => !s.recorded)];
+  for (let year = seasonStart(now); year >= founded[club]; year--) {
+    const season = seasonLabel(year);
+    if (!drawn.has(season)) filled.push({ season, kits: [rangersHomeOf(year)], recorded: true });
+  }
+  const start = (s: KitSeason) => Number(s.season.slice(0, 4));
+  return filled.sort((a, b) => start(b) - start(a));
 }

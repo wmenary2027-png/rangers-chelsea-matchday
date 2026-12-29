@@ -86,3 +86,24 @@ test("artwork Wikimedia no longer has is drawn plain rather than left broken", (
   });
   expect(found).toEqual({ "Kit socks redtop.png": "https://upload.wikimedia.org/redtop.png", "Kit body gone.png": "" });
 });
+
+import { fillSeasons, rangersHomeOf } from "./kits";
+
+test("Rangers' kits reach back to 1872 with the colours recorded for each era", () => {
+  const drawn = [{ season: "2026–27", kits: [rangersHomeOf(2026)] }, { season: "1883–84", kits: [rangersHomeOf(1883)] }];
+  const all = fillSeasons("rangers", drawn, Date.parse("2026-12-29"));
+  expect(all[0].season).toBe("2026–27");
+  expect(all.at(-1)?.season).toBe("1872–73");
+  expect(all).toHaveLength(2026 - 1872 + 1);
+  expect(all.find((s) => s.season === "1883–84")?.recorded).toBeUndefined();
+  expect(all.find((s) => s.season === "1950–51")?.recorded).toBe(true);
+  // Lighter blue until 1921, hoops for four seasons from 1879, black socks from 1883 and red tops from 1904.
+  expect(rangersHomeOf(1872).colors.body).toBe("#7fb2e5");
+  expect(rangersHomeOf(1880).patterns.body).toBe("_whitehoops");
+  expect(rangersHomeOf(1885).colors.socks).toBe("#000000");
+  expect(rangersHomeOf(1890).colors.socks).toBe("#7fb2e5");
+  expect(rangersHomeOf(1910).patterns.socks).toBe("_redtopl");
+  expect(rangersHomeOf(1921).colors.body).toBe("#1b458f");
+  // Chelsea's list is left as it is read.
+  expect(fillSeasons("chelsea", drawn, Date.parse("2026-12-29"))).toBe(drawn);
+});

@@ -2,11 +2,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useState } from "react";
 
 import type { ClubKey } from "./football";
-import { artworkNames, artworkUrls, type KitSeason, kitsUrls, mergeSeasons, parseArtwork, parseSeasons } from "./kits";
+import { artworkNames, artworkUrls, fillSeasons, type KitSeason, kitsUrls, mergeSeasons, parseArtwork, parseSeasons } from "./kits";
 import { wikiFetch } from "./wikipedia";
 
 const FRESH_MS = 24 * 60 * 60_000;
-const key = (club: ClubKey) => `kits:v3:${club}`;
+const key = (club: ClubKey) => `kits:v4:${club}`;
 
 interface Saved {
   seasons: KitSeason[];
@@ -58,8 +58,10 @@ export function useKits(club: ClubKey): {
           const soFar = mergeSeasons(lists);
           if (soFar.length > 0 && !known) keep({ seasons: soFar, artwork: {}, at: 0 });
         }
-        const seasons = mergeSeasons(lists);
-        if (seasons.length === 0) throw new Error("kits");
+        const read = mergeSeasons(lists);
+        if (read.length === 0) throw new Error("kits");
+        // Seasons nobody has drawn get the home kit the club is recorded as wearing, back to its first season.
+        const seasons = fillSeasons(club, read, Date.now());
         // Then where each kit's artwork is kept, newest seasons first. Until it is known a kit shows in its plain colours.
         let artwork = known?.artwork ?? {};
         const newest = new Set(artworkNames(seasons.slice(0, 1)));
