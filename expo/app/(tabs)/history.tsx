@@ -3,7 +3,10 @@ import { Text as RNText, View } from "react-native";
 import { ClubScreen, SectionTitle } from "@/components/match/ClubScreen";
 import { Text } from "@/components/ui/Text";
 import { useClub } from "@/lib/club";
+import type { ClubKey } from "@/lib/football";
 import { histories } from "@/lib/history";
+import { type Honour, newMoments } from "@/lib/honours";
+import { useHonours } from "@/lib/useHonours";
 import { cover, fonts } from "@/lib/theme";
 
 type Line =
@@ -12,14 +15,18 @@ type Line =
   | { kind: "moment"; id: string; year: string; text: string }
   | { kind: "note"; id: string; text: string };
 
-function lines(club: "rangers" | "chelsea"): Line[] {
+function lines(club: ClubKey, honours: Honour[], checkedAt?: number): Line[] {
   const h = histories[club];
+  const checked = checkedAt
+    ? `Counts read from Wikipedia on ${new Date(checkedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.`
+    : `Major honours, checked ${h.checked}.`;
   return [
     { kind: "title", id: "t-honours", text: "Honours" },
-    ...h.honours.map((x): Line => ({ kind: "honour", id: `h-${x.name}`, ...x })),
-    { kind: "note", id: "n-honours", text: `Major honours, checked ${h.checked}.` },
+    ...honours.map((x): Line => ({ kind: "honour", id: `h-${x.name}`, ...x })),
+    { kind: "note", id: "n-honours", text: checked },
     { kind: "title", id: "t-story", text: "The story so far" },
     ...h.moments.map((x): Line => ({ kind: "moment", id: `m-${x.year}`, ...x })),
+    ...newMoments(club, honours).map((x, i): Line => ({ kind: "moment", id: `new-${i}`, ...x })),
   ];
 }
 
@@ -69,13 +76,15 @@ function Cover() {
 }
 
 export default function HistoryScreen() {
+  const { club: selected } = useClub();
+  const { honours, checkedAt } = useHonours(selected.key);
   return (
     <ClubScreen<Line>
       hero={() => <Cover />}
       lead={(_, club) => (
         <Text className="px-margin pt-group text-[17px] leading-[24px]">{histories[club.key].intro}</Text>
       )}
-      rows={(_, club) => lines(club.key)}
+      rows={(_, club) => lines(club.key, honours, checkedAt)}
       renderRow={(line) => <Row line={line} />}
       keyOf={(line) => line.id}
       separator={false}
