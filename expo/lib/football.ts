@@ -325,7 +325,7 @@ export function arrange(matches: Match[], table: TableRow[], now: number, squad:
 
 /** The match as its own live page reports it: the state, the clock and both scores, quicker than the fixture list. */
 export function parseLiveMatch(json: Json, match: Match): Match {
-  const comp = json?.header?.competitions?.[0];
+  const comp = json?.competitions?.[0] ?? json?.header?.competitions?.[0];
   if (!comp) return match;
   const state = parseState(comp.status?.type);
   const score = (homeAway: string, before: Side): Side => {
@@ -390,7 +390,8 @@ export async function fetchClubData(club: Club): Promise<ClubData> {
 }
 
 export async function fetchLiveMatch(match: Match, club: Club): Promise<Match> {
-  const json = await getJson(`${API}/site/v2/sports/soccer/${match.league ?? club.league}/summary?event=${match.id}`);
+  // The single-match scoreboard is small and the feed renews it every couple of seconds.
+  const json = await getJson(`${API}/site/v2/sports/soccer/${match.league ?? club.league}/scoreboard/${match.id}`);
   return parseLiveMatch(json, match);
 }
 

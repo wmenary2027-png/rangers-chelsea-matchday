@@ -131,7 +131,7 @@ test("a live score moves the match out of the fixtures, and full time puts it fi
   const next = match({ id: "n", state: "scheduled", home: { id: "257", name: "Rangers" }, away: { id: "261", name: "Dundee" }, atHome: true });
   const data = { ...empty, fixtures: [next], results: [match({ id: "old" })] };
   const feed = (name: string, state: string) => ({
-    header: {
+    wrap: {
       competitions: [
         {
           status: { type: { name, state, shortDetail: "63'" } },
@@ -143,12 +143,12 @@ test("a live score moves the match out of the fixtures, and full time puts it fi
       ],
     },
   });
-  const live = parseLiveMatch(feed("STATUS_SECOND_HALF", "in"), next);
+  const live = parseLiveMatch(feed("STATUS_SECOND_HALF", "in").wrap, next);
   expect([live.state, live.clock, live.home.score, live.away.score]).toEqual(["live", "63'", 2, 0]);
   const during = withLive(data, live);
   expect(during.live?.id).toBe("n");
   expect(during.fixtures).toEqual([]);
-  const after = withLive(during, parseLiveMatch(feed("STATUS_FULL_TIME", "post"), next));
+  const after = withLive(during, parseLiveMatch(feed("STATUS_FULL_TIME", "post").wrap, next));
   expect(after.live).toBeUndefined();
   expect(after.results.map((m) => m.id)).toEqual(["n", "old"]);
 });

@@ -64,18 +64,18 @@ function refreshIfStale(club: ClubKey) {
   if (!data || !data.squad?.length || Date.now() - data.updatedAt > STALE_MS) void refresh(club);
 }
 
-const LIVE_MS = 20_000;
+const LIVE_MS = 5_000;
 // The match being followed minute by minute, kept so a slower full refresh cannot put an old score back.
 const polled: Partial<Record<ClubKey, Match>> = {};
 const polling: Partial<Record<ClubKey, boolean>> = {};
 const lastPoll: Partial<Record<ClubKey, number>> = {};
 
-/** While a match is on, asks for its score every 20 seconds; at full time, fetches the new table and results. */
+/** While a match is on, asks for its score every 5 seconds; at full time, fetches the new table and results. */
 async function followLive(club: ClubKey) {
   const data = states[club].data;
   const match = data && matchInPlay(data, Date.now());
   // Every screen that shows this club runs a timer: only one of them asks.
-  if (!data || !match || polling[club] || Date.now() - (lastPoll[club] ?? 0) < LIVE_MS - 2000) return;
+  if (!data || !match || polling[club] || Date.now() - (lastPoll[club] ?? 0) < LIVE_MS - 1000) return;
   polling[club] = true;
   lastPoll[club] = Date.now();
   try {
