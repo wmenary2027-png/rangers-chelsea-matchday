@@ -23,3 +23,5 @@
 - [x] AI summary of each finished match on its match page
 - [ ] Confirm a summary appears by itself within minutes of a real final whistle (first chance: 30 Dec 2026 matches)
 - [x] Injuries re-read every 15 minutes; lists checked against the sources on 29 Dec 2026
+- [ ] The once-a-minute server job (closed-app alerts and match summaries) gets "project not found" until the app is published: waits on the user publishing
+- [ ] After publishing, confirm the job writes summaries by itself and is not cut off mid-summary by the schedule's time limit

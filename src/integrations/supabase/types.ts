@@ -50,6 +50,7 @@ export type Database = {
       }
       match_summaries: {
         Row: {
+          attempted_at: string | null
           club: string
           failed_reason: string | null
           kick_off: string
@@ -61,6 +62,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          attempted_at?: string | null
           club: string
           failed_reason?: string | null
           kick_off: string
@@ -71,6 +73,7 @@ export type Database = {
           written_at?: string | null
         }
         Update: {
+          attempted_at?: string | null
           club?: string
           failed_reason?: string | null
           kick_off?: string

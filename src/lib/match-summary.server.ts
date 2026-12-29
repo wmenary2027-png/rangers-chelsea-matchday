@@ -89,6 +89,7 @@ export async function writeSummaries(now = Date.now()): Promise<SummaryRun> {
       .select("match_id, club, league")
       .is("summary", null)
       .is("failed_reason", null)
+      .is("attempted_at", null)
       .lt("queued_at", iso(now - SETTLE_MS))
       .order("kick_off", { ascending: false })
       .limit(1)
@@ -108,10 +109,27 @@ export async function writeSummaries(now = Date.now()): Promise<SummaryRun> {
       return { state: "skipped", matchId: next.match_id };
     }
 
+    // The match is marked as tried before the model is asked, so a run cut off halfway never sends it a second time.
+    const { data: claimed, error: claimError } = await supabaseAdmin
+      .from("match_summaries")
+      .update({ attempted_at: iso(Date.now()) })
+      .eq("match_id", next.match_id)
+      .is("summary", null)
+      .is("failed_reason", null)
+      .is("attempted_at", null)
+      .select("match_id");
+    if (claimError) throw claimError;
+    if (!claimed.length) return { state: "skipped", matchId: next.match_id };
+    // A refusal before any writing began leaves the match to be tried once the pause is over.
+    const release = () => supabaseAdmin.from("match_summaries").update({ attempted_at: null }).eq("match_id", next.match_id);
+
     try {
       const summary = await write(facts);
       const { error } = await supabaseAdmin.from("match_summaries").update({ summary, written_at: iso(Date.now()) }).eq("match_id", next.match_id);
-      if (error) throw error;
+      if (error) {
+        await giveUp("The report could not be stored");
+        return { state: "skipped", matchId: next.match_id };
+      }
       if (job.paused_reason) await supabaseAdmin.from("summary_job").update({ paused_reason: null, resume_at: null }).eq("id", "summaries");
       return { state: "written", matchId: next.match_id };
     } catch (error) {
@@ -119,26 +137,34 @@ export async function writeSummaries(now = Date.now()): Promise<SummaryRun> {
         await giveUp(error.message);
         return { state: "skipped", matchId: next.match_id };
       }
-      if (!(error instanceof GatewayError)) throw error;
+      if (!(error instanceof GatewayError)) {
+        await giveUp("The AI service did not answer");
+        throw error;
+      }
       console.error("Match summary call failed", JSON.stringify(error.toJSON()));
       if (error.remote?.code === "content_filter") {
         await giveUp("The AI service declined to write about this match");
         return { state: "skipped", matchId: next.match_id };
       }
       if (error instanceof RateLimitError) {
-        await pause("The AI service is busy", now + Math.max((error.retryAfter ?? 0) * 1000, 10 * MINUTE));
+        await release();
+        // The wait the service asks for is in milliseconds.
+        await pause("The AI service is busy", now + Math.max(error.retryAfter ?? 0, 10 * MINUTE));
         return { state: "stopped" };
       }
       if (error instanceof PermissionDeniedError) {
         // A refusal by the model's provider is not tried again; one from the workspace's own settings is, a few times a day.
+        await release();
         await pause("The AI service refused the request", error.remote?.provider ? null : now + PROBE_MS);
         return { state: "stopped" };
       }
       if (error instanceof PaymentRequiredError) {
+        await release();
         await pause("The workspace is out of AI credits", now + PROBE_MS);
         return { state: "stopped" };
       }
       if (error instanceof AuthenticationError || error instanceof ConfigurationError || error instanceof RequestRejectedError) {
+        await release();
         await pause("The AI service is not set up correctly", now + PROBE_MS);
         return { state: "stopped" };
       }

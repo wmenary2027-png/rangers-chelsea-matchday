@@ -1,0 +1,1 @@
+ALTER TABLE public.match_summaries ADD COLUMN attempted_at timestamptz;

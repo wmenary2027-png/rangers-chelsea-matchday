@@ -43,6 +43,13 @@
       "when": 1798560486253,
       "tag": "0005_open_summary_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798560867071,
+      "tag": "0006_add_summary_attempted_at",
+      "breakpoints": true
     }
   ]
 }
