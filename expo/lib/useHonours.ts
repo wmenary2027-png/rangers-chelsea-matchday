@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { ClubKey } from "./football";
 import { histories } from "./history";
 import { type Honour, honoursUrl, updateHonours } from "./honours";
+import { wikiFetch } from "./wikipedia";
 
 const FRESH_MS = 12 * 60 * 60_000;
 const key = (club: ClubKey) => `honours:${club}`;
@@ -38,7 +39,7 @@ export function useHonours(club: ClubKey): { honours: Honour[]; checkedAt?: numb
       }
       if (known && Date.now() - known.at < FRESH_MS) return;
       try {
-        const res = await fetch(honoursUrl(club));
+        const res = await wikiFetch(honoursUrl(club));
         if (!res.ok) return;
         const json = await res.json();
         const text = json?.parse?.wikitext;

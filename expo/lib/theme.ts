@@ -56,6 +56,8 @@ export const cover = {
   fill: "#ffffff24",
   crest: "#ffffff",
   live: "#ff5a6a",
+  // Behind the play mark on a video's picture.
+  scrim: "#000000a6",
 } as const;
 
 // Barlow Condensed, loaded in app/_layout.tsx: team names, kick-off times, scores and table figures.

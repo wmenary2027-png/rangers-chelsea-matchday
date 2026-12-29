@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Text as RNText, View } from "react-native";
 
 import { ClubScreen, SectionTitle } from "@/components/match/ClubScreen";
@@ -75,11 +76,12 @@ function Cover() {
   );
 }
 
-export default function HistoryScreen() {
+export function HistorySection({ above }: { above: ReactNode }) {
   const { club: selected } = useClub();
   const { honours, checkedAt } = useHonours(selected.key);
   return (
     <ClubScreen<Line>
+      above={above}
       hero={() => <Cover />}
       lead={(_, club) => (
         <Text className="px-margin pt-group text-[17px] leading-[24px]">{histories[club.key].intro}</Text>

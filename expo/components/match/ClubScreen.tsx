@@ -21,12 +21,16 @@ import { RowSeparator, RowSkeleton } from "./MatchRow";
 interface ClubScreenProps<T> {
   /** What sits on the blue cover, under the club names. */
   hero: (data: ClubData, club: Club) => ReactNode;
+  /** A control that sits first on the ground, under the cover, whatever the data. */
+  above?: ReactNode;
   /** What sits on the ground between the cover and the rows. */
   lead?: (data: ClubData, club: Club) => ReactNode;
   rows: (data: ClubData, club: Club) => T[];
   renderRow: (item: T, club: Club) => ReactElement;
   keyOf: (item: T) => string;
   separator?: boolean;
+  /** A line under the rows saying where they come from. */
+  note?: string;
   /** Said in place of the rows when there are none. */
   empty: string;
 }
@@ -34,7 +38,7 @@ interface ClubScreenProps<T> {
 const skeletonRows = ["a", "b", "c", "d", "e", "f"];
 
 /** One tab's screen: the cover, then a list, for whichever club is selected. Handles waiting, failing and refreshing. */
-export function ClubScreen<T>({ hero, lead, rows, renderRow, keyOf, separator = true, empty }: ClubScreenProps<T>) {
+export function ClubScreen<T>({ hero, above, lead, rows, renderRow, keyOf, separator = true, empty, note }: ClubScreenProps<T>) {
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
   const { club } = useClub();
@@ -63,6 +67,7 @@ export function ClubScreen<T>({ hero, lead, rows, renderRow, keyOf, separator = 
         )}
       </ClubCover>
       <View className="bg-background">
+        {above}
         {data ? lead?.(data, club) : null}
         {!data && !loading ? (
           <View className="px-margin pt-group">
@@ -76,9 +81,11 @@ export function ClubScreen<T>({ hero, lead, rows, renderRow, keyOf, separator = 
 
   const footer = data ? (
     <Text className="px-margin pt-group text-center text-[13px] leading-[18px] text-muted-foreground">
-      {failed
-        ? `Couldn't refresh. Showing scores saved at ${clockTime(data.updatedAt)}.`
-        : `Updated ${clockTime(data.updatedAt)}`}
+      {note
+        ? note
+        : failed
+          ? `Couldn't refresh. Showing scores saved at ${clockTime(data.updatedAt)}.`
+          : `Updated ${clockTime(data.updatedAt)}`}
     </Text>
   ) : undefined;
 

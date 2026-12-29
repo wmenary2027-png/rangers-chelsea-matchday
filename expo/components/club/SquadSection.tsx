@@ -1,12 +1,16 @@
 import { router } from "expo-router";
+import type { ReactNode } from "react";
 import { Pressable, Text as RNText, View } from "react-native";
 
 import { ClubScreen, SectionTitle } from "@/components/match/ClubScreen";
 import { CoverNote } from "@/components/match/MatchHero";
 import { PlayerFace } from "@/components/match/PlayerFace";
 import { Text } from "@/components/ui/Text";
+import { useClub } from "@/lib/club";
 import type { ClubData, ClubKey, Player } from "@/lib/football";
+import { useClubData } from "@/lib/store";
 import { cover, fonts } from "@/lib/theme";
+import { useFindPhotos } from "@/lib/usePhotos";
 
 type Line = { kind: "title"; id: string; text: string } | { kind: "player"; id: string; player: Player };
 
@@ -76,9 +80,13 @@ function PlayerRow({ player, club }: { player: Player; club: ClubKey }) {
   );
 }
 
-export default function SquadScreen() {
+export function SquadSection({ above }: { above: ReactNode }) {
+  const { club } = useClub();
+  const { data } = useClubData(club.key);
+  useFindPhotos(club, data?.squad);
   return (
     <ClubScreen<Line>
+      above={above}
       hero={(data) => <TopScorer data={data} />}
       rows={(data) => lines(data)}
       renderRow={(line, club) =>

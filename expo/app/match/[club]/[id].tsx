@@ -9,9 +9,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MatchHero } from "@/components/match/MatchHero";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
-import { type ClubKey, clubs, fetchMatchDetail, highlightsSearchUrl, type Match, type MatchDetail, type Moment } from "@/lib/football";
+import { type ClubKey, clubs, fetchMatchDetail, type Match, type MatchDetail, type Moment } from "@/lib/football";
 import { readable } from "@/lib/layout";
 import { useClubData } from "@/lib/store";
+import { openHighlights, useHighlight } from "@/lib/useHighlight";
 import { symbolProps } from "@/lib/symbols";
 import { cover, fonts, useThemeColors } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -65,6 +66,7 @@ export default function MatchScreen() {
   const { data, loading } = useClubData(clubKey);
   const match = data ? [data.live, ...data.results, ...data.fixtures].find((m) => m?.id === params.id) : undefined;
 
+  const highlight = useHighlight(match);
   const [detail, setDetail] = useState<MatchDetail>();
   const [failed, setFailed] = useState(false);
   const matchId = match?.id;
@@ -149,13 +151,13 @@ export default function MatchScreen() {
             </View>
           </Pressable>
         ))}
-        {played ? (
+        {highlight.videoId ? (
           <View className="gap-stack px-margin pt-stack">
-            <Button variant="tinted" onPress={() => open(highlightsSearchUrl(match))}>
-              Find highlights on YouTube
+            <Button variant="tinted" onPress={() => void openHighlights(match, clubKey)}>
+              Watch the highlights
             </Button>
           </View>
-        ) : (
+        ) : played ? null : (
           <Text className="px-margin text-[17px] leading-[22px] text-muted-foreground">
             Goals and highlights appear here once the match has been played.
           </Text>
@@ -206,6 +208,11 @@ export default function MatchScreen() {
                 </Text>
               </View>
             ))}
+            {detail.factsMissing ? (
+              <Text className="px-margin pt-stack text-[13px] leading-[18px] text-muted-foreground">
+                Possession, shots and corners were not recorded for this match.
+              </Text>
+            ) : null}
             {detail.attendance ? (
               <Text className="px-margin pt-inset text-center text-[13px] leading-[18px] text-muted-foreground">
                 Attendance {detail.attendance.toLocaleString("en-GB")}

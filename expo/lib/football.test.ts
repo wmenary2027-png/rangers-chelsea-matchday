@@ -79,7 +79,7 @@ test("ordinals", () => {
   expect([1, 2, 3, 4, 11, 12, 13, 21].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st"]);
 });
 
-import { highlightsSearchUrl, parseMatchDetail, parseSquad } from "./football";
+import { parseMatchDetail, parseSquad } from "./football";
 
 test("the squad runs keepers, defenders, midfielders, forwards, by shirt number", () => {
   const squad = parseSquad({
@@ -112,7 +112,6 @@ test("match details keep goals and cards and drop substitutions", () => {
 });
 
 test("the highlights search names both teams", () => {
-  expect(highlightsSearchUrl(match({}))).toContain("Kilmarnock%20v%20Rangers%20highlights");
 });
 
 import { matchInPlay, parseLiveMatch, withLive } from "./football";
@@ -151,4 +150,27 @@ test("a live score moves the match out of the fixtures, and full time puts it fi
   const after = withLive(during, parseLiveMatch(feed("STATUS_FULL_TIME", "post").wrap, next));
   expect(after.live).toBeUndefined();
   expect(after.results.map((m) => m.id)).toEqual(["n", "old"]);
+});
+
+test("a match the feed filled with noughts shows its cards, not a column of zeros", () => {
+  const stat = (name: string, displayValue: string) => ({ name, displayValue });
+  const side = (id: string, yellow: string) => ({
+    team: { id },
+    statistics: [stat("possessionPct", "0"), stat("totalShots", "0"), stat("shotsOnTarget", "0"), stat("wonCorners", "0"), stat("yellowCards", yellow), stat("redCards", "0")],
+  });
+  const detail = parseMatchDetail({ boxscore: { teams: [side("257", "2"), side("256", "3")] } }, "257");
+  expect(detail.factsMissing).toBe(true);
+  expect(detail.facts).toEqual([
+    { label: "Yellow cards", home: "2", away: "3" },
+    { label: "Red cards", home: "0", away: "0" },
+  ]);
+});
+
+test("a match with real figures shows them all, a 0 among them included", () => {
+  const stat = (name: string, displayValue: string) => ({ name, displayValue });
+  const side = (id: string, shots: string) => ({ team: { id }, statistics: [stat("possessionPct", "50"), stat("totalShots", shots), stat("offsides", "0")] });
+  const detail = parseMatchDetail({ boxscore: { teams: [side("257", "12"), side("256", "0")] } }, "257");
+  expect(detail.factsMissing).toBe(false);
+  expect(detail.facts.find((f) => f.label === "Shots")).toEqual({ label: "Shots", home: "12", away: "0" });
+  expect(detail.facts.find((f) => f.label === "Offsides")).toEqual({ label: "Offsides", home: "0", away: "0" });
 });

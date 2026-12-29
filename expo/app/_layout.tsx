@@ -100,6 +100,7 @@ export default function RootLayout() {
                   >
                     <Stack.Screen name="match/[club]/[id]" options={{ headerShown: true, title: "Match" }} />
                     <Stack.Screen name="player/[club]/[id]" options={{ headerShown: true, title: "Player" }} />
+                    <Stack.Screen name="watch/[id]" options={{ headerShown: true, title: "Highlights" }} />
                   </Stack>
                 </ExpandHost>
                 </ClubProvider>

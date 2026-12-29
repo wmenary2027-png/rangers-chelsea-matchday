@@ -113,6 +113,8 @@ export interface MatchDetail {
   clips: Clip[];
   /** Label, home figure, away figure. */
   facts: { label: string; home: string; away: string }[];
+  /** True when the feed kept no possession or shot counts for the match, so only the cards can be shown. */
+  factsMissing: boolean;
   attendance?: number;
 }
 
@@ -286,23 +288,29 @@ export function parseMatchDetail(json: Json, homeId: string): MatchDetail {
   const away = teams.find((t) => String(t.team?.id) !== homeId);
   const value = (t: Json | undefined, name: string) =>
     t?.statistics?.find((s: Json) => s.name === name)?.displayValue as string | undefined;
-  const facts = Object.entries(factLabels).flatMap(([name, label]) => {
+  const counted = Object.entries(factLabels).flatMap(([name, label]) => {
     const h = value(home, name);
     const a = value(away, name);
     return h !== undefined && a !== undefined ? [{ label, home: h, away: a }] : [];
   });
+  // For some cup ties and qualifiers the feed fills every count with 0. Noughts across the board are not figures.
+  const recorded = counted.some((f) => Number(f.home) > 0 || Number(f.away) > 0);
+  // Cards are always known: from the feed's own count, else from the bookings listed above.
+  const cards = [
+    { label: "Yellow cards", name: "yellowCards", kind: /yellow/i },
+    { label: "Red cards", name: "redCards", kind: /red/i },
+  ].map(({ label, name, kind }) => {
+    const shown = (side: Json | undefined, isHome: boolean) =>
+      value(side, name) ?? String(moments.filter((m) => m.home === isHome && kind.test(m.kind)).length);
+    return { label, home: shown(home, true), away: shown(away, false) };
+  });
+  const played = recorded || moments.length > 0 || teams.length > 0;
+  const facts = played ? [...(recorded ? counted : []), ...cards] : [];
   const clips: Clip[] = (json?.videos ?? []).flatMap((v: Json) => {
     const url = v?.links?.web?.href ?? v?.links?.mobile?.href ?? v?.links?.source?.href;
     return url ? [{ id: String(v.id), title: v.headline ?? "Match clip", thumbnail: v.thumbnail, url, seconds: v.duration }] : [];
   });
-  return { moments, clips, facts, attendance: json?.gameInfo?.attendance || undefined };
-}
-
-/** Where to find the match's highlights when the feed carries no clip of its own. */
-export function highlightsSearchUrl(match: Match): string {
-  const year = new Date(match.date).getFullYear();
-  const query = `${match.home.name} v ${match.away.name} highlights ${match.competition} ${year}`;
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+  return { moments, clips, facts, factsMissing: played && !recorded, attendance: json?.gameInfo?.attendance || undefined };
 }
 
 /** Sorts every match the feed returned into what is coming, what is on now and what is done. */
