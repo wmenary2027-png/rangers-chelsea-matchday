@@ -270,7 +270,7 @@ export default function MatchScreen() {
           </>
         ) : null}
 
-        {detail && detail.facts.length > 0 ? (
+        {detail && played && detail.facts.length > 0 ? (
           <>
             <Heading>Match figures</Heading>
             {detail.facts.map((f) => (
