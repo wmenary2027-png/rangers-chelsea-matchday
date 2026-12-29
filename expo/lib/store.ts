@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
-import { type ClubData, type ClubKey, clubs, fetchClubData } from "./football";
+import { type ClubData, type ClubKey, clubs, fetchClubData, fetchLiveMatch, type Match, matchInPlay, withLive } from "./football";
 
 export interface ClubState {
   data?: ClubData;
@@ -44,7 +44,9 @@ export function refresh(club: ClubKey): Promise<void> {
       const fresh = await fetchClubData(clubs[club]);
       // The squad request can miss on its own: keep the squad already on screen rather than empty it.
       const kept = states[club].data?.squad;
-      const data = fresh.squad?.length || !kept?.length ? fresh : { ...fresh, squad: kept };
+      const merged = fresh.squad?.length || !kept?.length ? fresh : { ...fresh, squad: kept };
+      const following = polled[club];
+      const data = following ? withLive(merged, following) : merged;
       set(club, { data, loading: false, failed: false });
       AsyncStorage.setItem(key(club), JSON.stringify(data)).catch(() => {});
     } catch {
@@ -62,15 +64,37 @@ function refreshIfStale(club: ClubKey) {
   if (!data || !data.squad?.length || Date.now() - data.updatedAt > STALE_MS) void refresh(club);
 }
 
-/** A match is on, or should have kicked off: keep the score moving. */
-function matchInPlay(club: ClubKey): boolean {
+const LIVE_MS = 20_000;
+// The match being followed minute by minute, kept so a slower full refresh cannot put an old score back.
+const polled: Partial<Record<ClubKey, Match>> = {};
+const polling: Partial<Record<ClubKey, boolean>> = {};
+const lastPoll: Partial<Record<ClubKey, number>> = {};
+
+/** While a match is on, asks for its score every 20 seconds; at full time, fetches the new table and results. */
+async function followLive(club: ClubKey) {
   const data = states[club].data;
-  if (!data) return false;
-  if (data.live) return true;
-  const next = data.fixtures.find((m) => m.state === "scheduled");
-  if (!next) return false;
-  const sinceKickOff = Date.now() - new Date(next.date).getTime();
-  return sinceKickOff > 0 && sinceKickOff < 3 * 60 * 60_000;
+  const match = data && matchInPlay(data, Date.now());
+  // Every screen that shows this club runs a timer: only one of them asks.
+  if (!data || !match || polling[club] || Date.now() - (lastPoll[club] ?? 0) < LIVE_MS - 2000) return;
+  polling[club] = true;
+  lastPoll[club] = Date.now();
+  try {
+    const now = await fetchLiveMatch(match, clubs[club]);
+    const current = states[club].data;
+    if (!current) return;
+    if (now.state === "live") {
+      polled[club] = now;
+      set(club, { data: { ...withLive(current, now), updatedAt: Date.now() }, failed: false });
+    } else if (now.state === "finished") {
+      polled[club] = undefined;
+      set(club, { data: { ...withLive(current, now), updatedAt: Date.now() }, failed: false });
+      void refresh(club);
+    }
+  } catch {
+    // The next tick tries again; the last score stays on screen.
+  } finally {
+    polling[club] = false;
+  }
 }
 
 function subscribe(listener: () => void) {
@@ -88,12 +112,15 @@ export function useClubData(club: ClubKey): ClubState {
   );
 
   useEffect(() => {
-    void restore(club).then(() => refreshIfStale(club));
-    const timer = setInterval(() => {
-      if (matchInPlay(club)) void refresh(club);
-    }, 60_000);
+    void restore(club).then(() => {
+      refreshIfStale(club);
+      void followLive(club);
+    });
+    const timer = setInterval(() => void followLive(club), LIVE_MS);
     const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active") refreshIfStale(club);
+      if (s !== "active") return;
+      refreshIfStale(club);
+      void followLive(club);
     });
     return () => {
       clearInterval(timer);

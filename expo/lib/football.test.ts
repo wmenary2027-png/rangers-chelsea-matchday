@@ -114,3 +114,41 @@ test("match details keep goals and cards and drop substitutions", () => {
 test("the highlights search names both teams", () => {
   expect(highlightsSearchUrl(match({}))).toContain("Kilmarnock%20v%20Rangers%20highlights");
 });
+
+import { matchInPlay, parseLiveMatch, withLive } from "./football";
+
+const empty = { fixtures: [], results: [], table: [], updatedAt: 0 };
+
+test("a match is followed from its kick-off time for three hours", () => {
+  const next = match({ id: "n", state: "scheduled", date: "2026-12-30T19:45Z" });
+  const data = { ...empty, fixtures: [next] };
+  expect(matchInPlay(data, Date.parse("2026-12-30T19:44Z"))).toBeUndefined();
+  expect(matchInPlay(data, Date.parse("2026-12-30T20:30Z"))?.id).toBe("n");
+  expect(matchInPlay(data, Date.parse("2026-12-30T22:46Z"))).toBeUndefined();
+});
+
+test("a live score moves the match out of the fixtures, and full time puts it first in the results", () => {
+  const next = match({ id: "n", state: "scheduled", home: { id: "257", name: "Rangers" }, away: { id: "261", name: "Dundee" }, atHome: true });
+  const data = { ...empty, fixtures: [next], results: [match({ id: "old" })] };
+  const feed = (name: string, state: string) => ({
+    header: {
+      competitions: [
+        {
+          status: { type: { name, state, shortDetail: "63'" } },
+          competitors: [
+            { homeAway: "home", score: "2" },
+            { homeAway: "away", score: "0" },
+          ],
+        },
+      ],
+    },
+  });
+  const live = parseLiveMatch(feed("STATUS_SECOND_HALF", "in"), next);
+  expect([live.state, live.clock, live.home.score, live.away.score]).toEqual(["live", "63'", 2, 0]);
+  const during = withLive(data, live);
+  expect(during.live?.id).toBe("n");
+  expect(during.fixtures).toEqual([]);
+  const after = withLive(during, parseLiveMatch(feed("STATUS_FULL_TIME", "post"), next));
+  expect(after.live).toBeUndefined();
+  expect(after.results.map((m) => m.id)).toEqual(["n", "old"]);
+});

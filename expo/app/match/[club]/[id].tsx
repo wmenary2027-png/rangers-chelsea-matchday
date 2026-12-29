@@ -75,12 +75,25 @@ export default function MatchScreen() {
     setFailed(false);
     fetchMatchDetail(match, club)
       .then(setDetail)
-      .catch(() => setFailed(true));
+      // A missed update during the match keeps the goals already listed.
+      .catch(() => setDetail((before) => (before ? before : (setFailed(true), before))));
     // The match object changes on every refresh; its id and state are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId, state, club]);
 
   useEffect(load, [load]);
+
+  // While the match is on, a change in the score brings the new goal into the list below.
+  const score = `${match?.home.score}-${match?.away.score}`;
+  useEffect(() => {
+    if (state === "live") load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [score]);
+  useEffect(() => {
+    if (state !== "live") return;
+    const timer = setInterval(load, 60_000);
+    return () => clearInterval(timer);
+  }, [state, load]);
 
   if (!match) {
     return (

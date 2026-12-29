@@ -43,10 +43,17 @@ function Standing({ data, club }: { data: ClubData; club: Club }) {
 export default function FixturesScreen() {
   return (
     <ClubScreen<Match>
-      hero={(data) => {
+      hero={(data, club) => {
         const match = leading(data);
         return match ? (
-          <MatchHero match={match} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Opens the match"
+            onPress={() => router.push(`/match/${club.key}/${match.id}`)}
+            className="active:opacity-70"
+          >
+            <MatchHero match={match} />
+          </Pressable>
         ) : (
           <CoverNote title="No fixtures announced" detail="New dates appear here as soon as they are set." />
         );

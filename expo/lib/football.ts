@@ -323,6 +323,47 @@ export function arrange(matches: Match[], table: TableRow[], now: number, squad:
   };
 }
 
+/** The match as its own live page reports it: the state, the clock and both scores, quicker than the fixture list. */
+export function parseLiveMatch(json: Json, match: Match): Match {
+  const comp = json?.header?.competitions?.[0];
+  if (!comp) return match;
+  const state = parseState(comp.status?.type);
+  const score = (homeAway: string, before: Side): Side => {
+    const c = comp.competitors?.find((x: Json) => x.homeAway === homeAway);
+    const n = c?.score === undefined || c?.score === null || c?.score === "" ? NaN : Number(c.score);
+    return { ...before, score: Number.isFinite(n) ? n : before.score };
+  };
+  return {
+    ...match,
+    state,
+    clock: state === "live" ? comp.status?.type?.shortDetail ?? comp.status?.displayClock : undefined,
+    home: score("home", match.home),
+    away: score("away", match.away),
+  };
+}
+
+/** Puts a freshly polled match where it belongs: on now, at the top of the results, or back among the fixtures. */
+export function withLive(data: ClubData, match: Match): ClubData {
+  const others = (list: Match[]) => list.filter((m) => m.id !== match.id);
+  if (match.state === "live") {
+    return { ...data, live: match, fixtures: others(data.fixtures), results: others(data.results) };
+  }
+  const live = data.live?.id === match.id ? undefined : data.live;
+  if (match.state === "finished") {
+    return { ...data, live, fixtures: others(data.fixtures), results: [match, ...others(data.results)] };
+  }
+  return { ...data, live };
+}
+
+/** The match that is on, or the next one once its kick-off time has come (for up to three hours after). */
+export function matchInPlay(data: ClubData, now: number): Match | undefined {
+  if (data.live) return data.live;
+  const next = data.fixtures.find((m) => m.state === "scheduled");
+  if (!next) return undefined;
+  const sinceKickOff = now - new Date(next.date).getTime();
+  return sinceKickOff > 0 && sinceKickOff < 3 * 60 * 60_000 ? next : undefined;
+}
+
 const API = "https://site.api.espn.com/apis";
 
 async function getJson(url: string): Promise<Json> {
@@ -346,6 +387,11 @@ export async function fetchClubData(club: Club): Promise<ClubData> {
     Date.now(),
     parseSquad(roster),
   );
+}
+
+export async function fetchLiveMatch(match: Match, club: Club): Promise<Match> {
+  const json = await getJson(`${API}/site/v2/sports/soccer/${match.league ?? club.league}/summary?event=${match.id}`);
+  return parseLiveMatch(json, match);
 }
 
 export async function fetchMatchDetail(match: Match, club: Club): Promise<MatchDetail> {
