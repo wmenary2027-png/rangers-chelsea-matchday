@@ -41,7 +41,10 @@ export function refresh(club: ClubKey): Promise<void> {
   inFlight[club] ??= (async () => {
     set(club, { loading: true });
     try {
-      const data = await fetchClubData(clubs[club]);
+      const fresh = await fetchClubData(clubs[club]);
+      // The squad request can miss on its own: keep the squad already on screen rather than empty it.
+      const kept = states[club].data?.squad;
+      const data = fresh.squad?.length || !kept?.length ? fresh : { ...fresh, squad: kept };
       set(club, { data, loading: false, failed: false });
       AsyncStorage.setItem(key(club), JSON.stringify(data)).catch(() => {});
     } catch {
@@ -55,7 +58,8 @@ export function refresh(club: ClubKey): Promise<void> {
 
 function refreshIfStale(club: ClubKey) {
   const { data } = states[club];
-  if (!data || Date.now() - data.updatedAt > STALE_MS) void refresh(club);
+  // Saved scores from before the squad was kept, or a squad request that missed, count as out of date.
+  if (!data || !data.squad?.length || Date.now() - data.updatedAt > STALE_MS) void refresh(club);
 }
 
 /** A match is on, or should have kicked off: keep the score moving. */
