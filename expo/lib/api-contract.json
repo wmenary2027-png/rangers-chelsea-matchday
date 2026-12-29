@@ -291,7 +291,7 @@
     "src/lib/api-schemas/alerts.ts": "sha256:3540c437ca7746abcab63155d2210ba076849efced6efc88d837fddefecf07e4",
     "src/lib/api-schemas/news.ts": "sha256:1147789397d8efd8c9fdee5609fdd0ebacfd9f71b673d5b4354135e39eb8d159",
     "src/lib/api-schemas/summary.ts": "sha256:f4f6732c15ccc5442e8baf1931c413b6234152768a1dc1b934795776f4ea98ef",
-    "src/lib/match-summary.server.ts": "sha256:7477b15a5f15135e2905a31e87ca7dda86679805630b190d34df427371b5db76",
+    "src/lib/match-summary.server.ts": "sha256:e788d150a08a19491d0d3fd0047dbde8f8c07e5ee30bf375df076ec795d4660e",
     "src/lib/match-summary.ts": "sha256:213e27b7d7043370303f5447105271620920d9a89cc88c26d316551d085036f0",
     "src/lib/match-watch.server.ts": "sha256:7e6921935e66d2ddade4dbbaf992cf2416f79b181d285fbef9d86ed3519de141",
     "src/lib/match-watch.ts": "sha256:7200abb9e3b9b4e6e639aec74de23fcde1473ee4407db71a7f80d4dd0abf1a7a",
@@ -301,7 +301,7 @@
     "src/routes/api/public/fitness.ts": "sha256:6d671bb3099c548a293c03f87f236cc00094168ebab8b70e56ad894a5b07f96e",
     "src/routes/api/public/jobs/match-alerts.ts": "sha256:42513b8371d7fcad94aca04acdd22a674d585638aa83e092b919319ace862f5f",
     "src/routes/api/public/news.ts": "sha256:9ed1b7bfb82d24416d28fd52bf5e83cf7736b1fed8fd24bd80c0ffac3909044f",
-    "src/routes/api/public/summary.ts": "sha256:02a81838ab1fd8345d273d528179c8dbf95663da8c26bf02673f6d9199afee3f",
+    "src/routes/api/public/summary.ts": "sha256:89601db5049ad76c2c53485bbfec88d1a1d7da23f98f2c8ad78298ae8fe62f95",
     "src/routes/api/public/tv.ts": "sha256:ae015a6a3d639b223cddb96df5552b25cdc213c8ba43d78c8d66ab871ade48a5",
     "src/routes/api/public/version.ts": "sha256:a0e9680baf0700f6716d068920d21c470034b70aa4461ab38f1d02f25bf5c49b",
     "src/start.ts": "sha256:f3679c32558fb8ae503ed1d14393d10d7b8f13124769fe6cd00a862a18414679"
