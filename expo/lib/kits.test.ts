@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { founded, kitArtwork, kitsUrls, parseKits, parseSeasons, seasonLabel, seasonStart } from "./kits";
+import { artworkName, artworkNames, artworkUrls, founded, kitsUrls, parseArtwork, parseKits, parseSeasons, seasonLabel, seasonStart } from "./kits";
 
 const box = `{{Infobox football club season
 | club = [[Rangers F.C.|Rangers]]
@@ -64,7 +64,25 @@ test("the season moves on by itself each summer", () => {
   expect(kitsUrls("rangers", new Date(2027, 6, 1).getTime()).map(decodeURIComponent).at(-1)).toContain("1872–73 Rangers F.C. season");
 });
 
-test("a part with artwork uses it, and a plain part uses the outline", () => {
-  expect(kitArtwork("body", "_chelsea2425home")).toContain("Kit_body_chelsea2425home.png");
-  expect(kitArtwork("socks", "")).toContain("Kit_socks_long.svg");
+test("each part's artwork is looked up by its file name, once, and a plain part needs none", () => {
+  expect(artworkName("body", "_chelsea2425home")).toBe("Kit body chelsea2425home.png");
+  expect(artworkName("left_arm", "_rangers2627h")).toBe("Kit left arm rangers2627h.png");
+  expect(artworkName("socks", "")).toBe("");
+  const names = artworkNames([{ season: "2026–27", kits: parseKits(box) }, { season: "2025–26", kits: parseKits(box) }]);
+  expect(names).toContain("Kit socks redtop.png");
+  expect(names).not.toContain("");
+  expect(new Set(names).size).toBe(names.length);
+  expect(decodeURIComponent(artworkUrls(names)[0])).toContain("File:Kit left arm rangers2627h.png|");
+});
+
+test("artwork Wikimedia no longer has is drawn plain rather than left broken", () => {
+  const found = parseArtwork({
+    query: {
+      pages: [
+        { title: "File:Kit socks redtop.png", imageinfo: [{ url: "https://upload.wikimedia.org/redtop.png" }] },
+        { title: "File:Kit body gone.png", missing: true },
+      ],
+    },
+  });
+  expect(found).toEqual({ "Kit socks redtop.png": "https://upload.wikimedia.org/redtop.png", "Kit body gone.png": "" });
 });

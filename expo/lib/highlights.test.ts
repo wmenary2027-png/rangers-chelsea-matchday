@@ -56,3 +56,16 @@ test("YouTube's answer is read in either of its shapes", () => {
   ]);
   expect(publishedAge("Streamed 5 hours ago")).toEqual([0, 1]);
 });
+
+test("an official channel's video wins over a fan's, even when it spells the club out in full", () => {
+  const hearts = { ...match, home: { id: "257", name: "Rangers", score: 4 }, away: { id: "9", name: "Hearts", score: 1 } };
+  const picked = pickHighlight(
+    hearts,
+    [
+      video({ id: "fan", title: "Rangers Batter Hearts! | Rangers 4-1 Hearts | SPFL Highlights", channel: "VYRO Sports Football", age: [2, 3] }),
+      video({ id: "spfl", title: "Rangers 4-1 Heart of Midlothian | HIGHLIGHTS | William Hill Premiership", channel: "SPFL", age: [2, 3] }),
+    ],
+    now,
+  );
+  expect(picked?.id).toBe("spfl");
+});

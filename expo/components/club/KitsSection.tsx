@@ -12,7 +12,7 @@ import { READABLE_WIDTH } from "@/lib/layout";
 import { cover, fonts, space } from "@/lib/theme";
 import { useKits } from "@/lib/useKits";
 
-function SeasonRow({ season, kitWidth }: { season: KitSeason; kitWidth: number }) {
+function SeasonRow({ season, artwork, kitWidth }: { season: KitSeason; artwork: Record<string, string>; kitWidth: number }) {
   return (
     <View className="px-margin pt-group" accessible accessibilityLabel={`${season.season}: ${season.kits.map((k) => k.name).join(", ")} kits`}>
       <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 34, fontVariant: ["tabular-nums"] }}>
@@ -21,7 +21,7 @@ function SeasonRow({ season, kitWidth }: { season: KitSeason; kitWidth: number }
       <View className="flex-row gap-item pt-stack">
         {season.kits.map((kit) => (
           <View key={kit.name} className="items-center gap-stack">
-            <KitFigure kit={kit} width={kitWidth} />
+            <KitFigure kit={kit} artwork={artwork} width={kitWidth} />
             <Text className="text-[13px] leading-[18px] text-muted-foreground">{kit.name}</Text>
           </View>
         ))}
@@ -46,7 +46,7 @@ function Skeleton({ kitWidth }: { kitWidth: number }) {
 /** Every season's home, away and third kit, newest first. A new season's kits arrive on their own. */
 export function KitsSection({ above }: { above: ReactNode }) {
   const { club } = useClub();
-  const { seasons, loading, failed, retry } = useKits(club.key);
+  const { seasons, artwork, loading, failed, retry } = useKits(club.key);
   const { width } = useWindowDimensions();
   const inner = Math.min(width, READABLE_WIDTH) - space.margin * 2;
   const kitWidth = Math.floor(Math.min(132, (inner - space.item * 2) / 3));
@@ -87,7 +87,7 @@ export function KitsSection({ above }: { above: ReactNode }) {
         ) : null
       }
       rows={() => seasons}
-      renderRow={(season) => <SeasonRow season={season} kitWidth={kitWidth} />}
+      renderRow={(season) => <SeasonRow season={season} artwork={artwork} kitWidth={kitWidth} />}
       keyOf={(season) => season.season}
       separator={false}
       empty=""

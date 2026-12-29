@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { ClubKey, Match } from "./football";
 import { findHighlight } from "./highlights";
 
-const KEY = "highlights:v1";
+const KEY = "highlights:v2";
 const HOUR = 3_600_000;
 
 interface Entry {

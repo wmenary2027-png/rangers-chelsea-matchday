@@ -69,22 +69,25 @@ const plain = (s: string) =>
 
 // Words too common in club names to tell one club from another.
 const generic = new Set(["united", "city", "town", "athletic", "rovers", "wanderers", "county", "albion", "club", "sporting", "real", "saint"]);
-const nicknames: [RegExp, string[]][] = [
-  [/manchester united/, ["man utd", "man united"]],
-  [/manchester city/, ["man city"]],
-  [/tottenham/, ["spurs"]],
-  [/wolverhampton/, ["wolves"]],
-  [/paris saint/, ["psg"]],
-  [/heart of midlothian|^hearts$/, ["hearts"]],
-  [/hibernian/, ["hibs"]],
-  [/nottingham forest/, ["forest"]],
+// Names one club goes by: the feed may use one and the video's title another.
+const sameClub: string[][] = [
+  ["manchester united", "man utd", "man united"],
+  ["manchester city", "man city"],
+  ["tottenham", "spurs"],
+  ["wolverhampton", "wolves"],
+  ["paris saint-germain", "paris saint germain", "psg"],
+  ["heart of midlothian", "hearts"],
+  ["hibernian", "hibs"],
+  ["nottingham forest", "nottm forest", "forest"],
+  ["dundee united", "dundee utd"],
+  ["crystal palace", "c palace"],
 ];
 
 /** The ways a video title might name a club. */
 export function clubWords(name: string): string[] {
   const full = plain(name);
   const words = full.split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !generic.has(w));
-  const extra = nicknames.filter(([re]) => re.test(full)).flatMap(([, alias]) => alias);
+  const extra = sameClub.filter((names) => names.some((n) => full.includes(n))).flat();
   return [full, ...words, ...extra];
 }
 

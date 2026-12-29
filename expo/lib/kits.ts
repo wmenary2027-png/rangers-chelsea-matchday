@@ -120,14 +120,41 @@ export function longSocks(patternName: string): boolean {
   return patternName === "" || /l$/.test(patternName);
 }
 
-const file = (name: string) => `https://commons.wikimedia.org/wiki/Special:FilePath/${name}`;
-
-/** The plain outline of a part, which cuts its shape out of the colour behind it. */
-export function plainArtwork(part: KitPart): string {
-  return file(`Kit_${part === "socks" ? "socks_long" : part}.svg?width=250`);
+/** The name of a part's artwork file on Wikimedia Commons, or nothing for a plain part. */
+export function artworkName(part: KitPart, patternName: string): string {
+  return patternName ? `Kit ${part}${patternName}.png`.replace(/[_ ]+/g, " ") : "";
 }
 
-/** The artwork Wikipedia lays over a part's colour. */
-export function kitArtwork(part: KitPart, patternName: string): string {
-  return patternName ? file(`Kit_${part}${patternName}.png`) : plainArtwork(part);
+/** Every artwork file the seasons use, each once, newest season first. */
+export function artworkNames(seasons: KitSeason[]): string[] {
+  const names = new Set<string>();
+  for (const season of seasons) {
+    for (const kit of season.kits) for (const part of parts) names.add(artworkName(part, kit.patterns[part]));
+  }
+  names.delete("");
+  return [...names];
+}
+
+/** The requests that say where each artwork file is kept, fifty files a request. */
+export function artworkUrls(names: string[]): string[] {
+  const urls: string[] = [];
+  for (let i = 0; i < names.length; i += 50) {
+    const titles = names.slice(i, i + 50).map((n) => `File:${n}`);
+    urls.push(
+      "https://en.wikipedia.org/w/api.php?action=query&prop=imageinfo&iiprop=url&format=json&formatversion=2&origin=*" +
+        `&titles=${encodeURIComponent(titles.join("|"))}`,
+    );
+  }
+  return urls;
+}
+
+/** Each file's address, by name. A file Wikimedia no longer has gets an empty address, so its part is drawn plain. */
+export function parseArtwork(json: Json): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const page of json?.query?.pages ?? []) {
+    if (typeof page?.title !== "string") continue;
+    const url = page.imageinfo?.[0]?.url;
+    out[page.title.replace(/^File:/, "")] = typeof url === "string" ? url : "";
+  }
+  return out;
 }
