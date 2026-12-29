@@ -5,14 +5,14 @@ import { beforeKickOff, type ClubKey, hears, inWindow, liveLook, newsOf, nextMat
 
 type Row = Database["public"]["Tables"]["match_watch"]["Row"];
 
-const teams: Record<ClubKey, { id: string; league: string }> = {
+export const teams: Record<ClubKey, { id: string; league: string }> = {
   rangers: { id: "257", league: "sco.1" },
   chelsea: { id: "363", league: "eng.1" },
 };
 const FEED = "https://site.api.espn.com/apis/site/v2/sports/soccer";
 const LOOK_UP_MS = 30 * 60_000;
 
-async function feed(path: string): Promise<Record<string, unknown>> {
+export async function feed(path: string): Promise<Record<string, unknown>> {
   const res = await fetch(`${FEED}/${path}`, {
     headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126 Mobile Safari/537.36" },
   });

@@ -20,3 +20,6 @@
 - [x] Live tab: sign in to the user's own provider with Xtream Codes details, list and play its channels
 - [x] Matches tab holds Fixtures, Results and Table; tabs are Matches, Highlights, Live, Club
 - [ ] Live tab: confirm on a real phone that a channel from the provider plays (needs a fresh install and the user's details)
+- [x] AI summary of each finished match on its match page
+- [ ] Confirm a summary appears by itself within minutes of a real final whistle (first chance: 30 Dec 2026 matches)
+- [x] Injuries re-read every 15 minutes; lists checked against the sources on 29 Dec 2026

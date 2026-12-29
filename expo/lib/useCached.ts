@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 
-import { getClubFitness, getTvPage } from "./api.gen";
+import { getClubFitness, getMatchSummary, type GetMatchSummaryOutput, getTvPage } from "./api.gen";
 import { type ClubKey, fetchBoard, fetchTeam, liveTable, type Match, type TableRow, type Team } from "./football";
 import { isBackendAvailable } from "./lovable-api";
 import { type Absence, absencesUrl, FITNESS_URL, type FitnessNote, fitnessNotes, mergeAbsences, type Moves, movesInPounds, movesUrl, RATE_URL, USUAL_RATE, parseAbsences, parseFitness, parseMoves } from "./transfermarkt";
@@ -93,6 +93,7 @@ export function useCached<T>(key: string | undefined, freshMs: number, load: () 
 }
 
 const HOUR = 60 * 60_000;
+const QUARTER = 15 * 60_000;
 
 async function page(url: string): Promise<string> {
   const res = await fetch(url);
@@ -122,12 +123,12 @@ async function fitness(club: ClubKey): Promise<Absence[]> {
 
 /** Who the club is without through injury or suspension, and who is a doubt. */
 export function useAbsences(club: ClubKey): Cached<Absence[]> {
-  return useCached(`absences:v2:${club}`, HOUR, async () => {
+  return useCached(`absences:v2:${club}`, QUARTER, async () => {
     // Two sources, as either can lag a day behind the club's own news. One failing leaves the other's list.
     const [listed, noted] = await Promise.allSettled([page(absencesUrl(club)).then(parseAbsences), fitness(club)]);
     if (listed.status === "rejected" && noted.status === "rejected") throw new Error("No injury news could be read");
     return mergeAbsences(listed.status === "fulfilled" ? listed.value : [], noted.status === "fulfilled" ? noted.value : []);
-  });
+  }, QUARTER);
 }
 
 /** This season's signings and departures. */
@@ -148,6 +149,23 @@ export function useTv(): Cached<Listing[]> {
     if (!isBackendAvailable()) throw new Error("No server in this preview");
     return parseTv((await getTvPage()).html);
   });
+}
+
+/**
+ * The report of a finished match, written on the server a few minutes after the final whistle. Asked for again every
+ * minute until it is there, then kept on the phone.
+ */
+export function useMatchSummary(matchId: string | undefined): Cached<GetMatchSummaryOutput> {
+  const [settled, setSettled] = useState(false);
+  const report = useCached(
+    matchId && isBackendAvailable() ? `summary:${matchId}` : undefined,
+    settled ? 30 * 24 * HOUR : 60_000,
+    () => getMatchSummary({ matchId: matchId as string }),
+    settled ? undefined : 60_000,
+  );
+  const done = Boolean(report.value?.summary || report.value?.unavailable);
+  useEffect(() => setSettled(done), [done]);
+  return report;
 }
 
 /** Any club's fixtures, results, squad and table. */

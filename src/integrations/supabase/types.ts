@@ -48,6 +48,40 @@ export type Database = {
         }
         Relationships: []
       }
+      match_summaries: {
+        Row: {
+          club: string
+          failed_reason: string | null
+          kick_off: string
+          league: string
+          match_id: string
+          queued_at: string
+          summary: string | null
+          written_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          club: string
+          failed_reason?: string | null
+          kick_off: string
+          league: string
+          match_id: string
+          queued_at?: string
+          summary?: string | null
+          written_at?: string | null
+        }
+        Update: {
+          club?: string
+          failed_reason?: string | null
+          kick_off?: string
+          league?: string
+          match_id?: string
+          queued_at?: string
+          summary?: string | null
+          written_at?: string | null
+        }
+        Relationships: []
+      }
       match_watch: {
         Row: {
           at_home: boolean
@@ -105,6 +139,34 @@ export type Database = {
           red_away?: number
           red_home?: number
           state?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      summary_job: {
+        Row: {
+          id: string
+          lease_until: string | null
+          listed_at: string | null
+          paused_reason: string | null
+          resume_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id: string
+          lease_until?: string | null
+          listed_at?: string | null
+          paused_reason?: string | null
+          resume_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          lease_until?: string | null
+          listed_at?: string | null
+          paused_reason?: string | null
+          resume_at?: string | null
           updated_at?: string
         }
         Relationships: []

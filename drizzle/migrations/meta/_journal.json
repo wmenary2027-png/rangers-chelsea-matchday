@@ -29,6 +29,20 @@
       "when": 1798558115051,
       "tag": "0003_add_alert_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798560439770,
+      "tag": "0004_create_match_summaries",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798560486253,
+      "tag": "0005_open_summary_reads",
+      "breakpoints": true
     }
   ]
 }

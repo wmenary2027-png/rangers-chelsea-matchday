@@ -14,10 +14,11 @@ import { useToast } from "@/components/ui/Toast";
 import { shortDate } from "@/lib/dates";
 import { type ClubKey, clubs, fetchMatchDetail, type LinePlayer, type LineUp, type Match, type MatchDetail, type Meeting, type Moment, record, sides } from "@/lib/football";
 import { readable } from "@/lib/layout";
+import { isBackendAvailable } from "@/lib/lovable-api";
 import { shareText } from "@/lib/share";
 import { useClubData } from "@/lib/store";
 import { broadcasters, channelsFor, clubChannels } from "@/lib/tv";
-import { useTv } from "@/lib/useCached";
+import { useMatchSummary, useTv } from "@/lib/useCached";
 import { setMuted, useAlertsWanted, useMuted } from "@/lib/useAlerts";
 import { openHighlights, useHighlight } from "@/lib/useHighlight";
 import { symbolProps } from "@/lib/symbols";
@@ -180,6 +181,45 @@ function WatchLive({ match, club }: { match: Match; club: ClubKey }) {
   );
 }
 
+/** The report of the match, written by AI on the server from the score, the goals and the figures once it is over. */
+function Summary({ matchId }: { matchId: string }) {
+  const report = useMatchSummary(matchId);
+  const { value } = report;
+  const quiet = "px-margin text-[17px] leading-[22px] text-muted-foreground";
+  return (
+    <>
+      <Heading>Match summary</Heading>
+      {value?.summary ? (
+        <>
+          <Text selectable className="px-margin text-[17px] leading-[24px]">
+            {value.summary}
+          </Text>
+          <Text className="px-margin pt-stack text-[13px] leading-[18px] text-muted-foreground">
+            Written by AI from the score, the goals and the match figures{value.writtenAt ? `, ${shortDate(value.writtenAt)}` : ""}.
+          </Text>
+        </>
+      ) : value?.unavailable ? (
+        <Text className={quiet}>No summary could be written for this match.</Text>
+      ) : value?.paused ? (
+        <Text className={quiet}>Match summaries are paused for now. This one will be written when they start again.</Text>
+      ) : value ? (
+        <Text className={quiet}>The summary is being written. It appears here a few minutes after the final whistle.</Text>
+      ) : report.failed ? (
+        <View className="gap-item px-margin">
+          <Text className="text-[17px] leading-[22px] text-muted-foreground">Couldn't load the match summary.</Text>
+          <Button onPress={report.reload}>Try again</Button>
+        </View>
+      ) : (
+        <View className="gap-stack px-margin">
+          {[0, 1, 2].map((i) => (
+            <View key={i} className="h-[20px] rounded-control bg-muted" />
+          ))}
+        </View>
+      )}
+    </>
+  );
+}
+
 function Meetings({ meetings, club }: { meetings: Meeting[]; club: ClubKey }) {
   const { won, drawn, lost } = record(meetings, clubs[club].teamId);
   return (
@@ -299,6 +339,7 @@ export default function MatchScreen() {
           </View>
         ) : null}
         {match.state === "scheduled" || match.state === "live" ? <WatchLive match={match} club={clubKey} /> : null}
+        {match.state === "finished" && isBackendAvailable() ? <Summary matchId={match.id} /> : null}
         <Heading>Highlights</Heading>
         {detail?.clips.map((clip) => (
           <Pressable

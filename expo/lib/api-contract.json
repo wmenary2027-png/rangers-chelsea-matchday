@@ -204,6 +204,63 @@
       }
     },
     {
+      "name": "getMatchSummary",
+      "method": "GET",
+      "path": "/api/public/summary",
+      "file": "src/routes/api/public/summary.ts",
+      "public": true,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "matchId": {
+            "type": "string",
+            "pattern": "^\\d{1,20}$"
+          }
+        },
+        "required": [
+          "matchId"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "writtenAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unavailable": {
+            "type": "boolean"
+          },
+          "paused": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "summary",
+          "writtenAt",
+          "unavailable",
+          "paused"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "getTvPage",
       "method": "GET",
       "path": "/api/public/tv",
@@ -229,19 +286,24 @@
     "expo/lib/lovable-api-version.ts": "sha256:bbc28bb4d07a1e7199dd69f190bbfaac8cdd318c897aebaf1647153f5536ce16",
     "src/integrations/supabase/client.server.ts": "sha256:3444e5874a85b81c8eaacb6522d3b71ab4e72e22a589fbe51e7de0b1b3e264c3",
     "src/integrations/supabase/cron-auth.ts": "sha256:18430aa4c7faff5b44c572a8a4dfa6482daa52acbea09f384b872f087e58e738",
-    "src/lib/api-auth.server.ts": "sha256:d021271dc0a50f3a082f494753c2dd8256bb6a0cfd2b501dc6c5830a55d4ea14",
-    "src/lib/api-route.ts": "sha256:329612f84a59df70d8ffd91640bb35d99fb8adaab52d1a785ce5b2f804d4ad9c",
+    "src/lib/api-auth.server.ts": "sha256:c12e6943f3a7e396340aff50f630e1f78ec789352ce58ed69c778f0b11e953cc",
+    "src/lib/api-route.ts": "sha256:fabfcda897ac0e5479e85ec6c8ea0939a3d89058eb8966cede6b41ce746247c0",
     "src/lib/api-schemas/alerts.ts": "sha256:3540c437ca7746abcab63155d2210ba076849efced6efc88d837fddefecf07e4",
     "src/lib/api-schemas/news.ts": "sha256:1147789397d8efd8c9fdee5609fdd0ebacfd9f71b673d5b4354135e39eb8d159",
-    "src/lib/match-watch.server.ts": "sha256:41f76718ef1bf560a686eb71f7d687000ff6846f4e7e7fb45ff0a2908f7a05cc",
+    "src/lib/api-schemas/summary.ts": "sha256:f4f6732c15ccc5442e8baf1931c413b6234152768a1dc1b934795776f4ea98ef",
+    "src/lib/match-summary.server.ts": "sha256:7477b15a5f15135e2905a31e87ca7dda86679805630b190d34df427371b5db76",
+    "src/lib/match-summary.ts": "sha256:213e27b7d7043370303f5447105271620920d9a89cc88c26d316551d085036f0",
+    "src/lib/match-watch.server.ts": "sha256:7e6921935e66d2ddade4dbbaf992cf2416f79b181d285fbef9d86ed3519de141",
     "src/lib/match-watch.ts": "sha256:7200abb9e3b9b4e6e639aec74de23fcde1473ee4407db71a7f80d4dd0abf1a7a",
     "src/lib/news-feeds.server.ts": "sha256:09c6d2d42c652e01a72e842536e1d282f3136ede4583f0c0635a029b3f2b87ea",
     "src/lib/supabase-auth-api.server.ts": "sha256:c86f204e028cd834405e3e73045f139f12f423650c89774eb2a4857ccac9904e",
     "src/routes/api/public/alerts.ts": "sha256:321456a1a3c1866d3469329dd7d93b6a04d1cec8b8eba141a709cb3e7427c555",
     "src/routes/api/public/fitness.ts": "sha256:6d671bb3099c548a293c03f87f236cc00094168ebab8b70e56ad894a5b07f96e",
-    "src/routes/api/public/jobs/match-alerts.ts": "sha256:05496f7b619290125dfb3ea9dd7e1d3de9c130e145010f8f33ebc0b8a246d45b",
+    "src/routes/api/public/jobs/match-alerts.ts": "sha256:42513b8371d7fcad94aca04acdd22a674d585638aa83e092b919319ace862f5f",
     "src/routes/api/public/news.ts": "sha256:9ed1b7bfb82d24416d28fd52bf5e83cf7736b1fed8fd24bd80c0ffac3909044f",
+    "src/routes/api/public/summary.ts": "sha256:02a81838ab1fd8345d273d528179c8dbf95663da8c26bf02673f6d9199afee3f",
     "src/routes/api/public/tv.ts": "sha256:ae015a6a3d639b223cddb96df5552b25cdc213c8ba43d78c8d66ab871ade48a5",
-    "src/routes/api/public/version.ts": "sha256:a0e9680baf0700f6716d068920d21c470034b70aa4461ab38f1d02f25bf5c49b"
+    "src/routes/api/public/version.ts": "sha256:a0e9680baf0700f6716d068920d21c470034b70aa4461ab38f1d02f25bf5c49b",
+    "src/start.ts": "sha256:f3679c32558fb8ae503ed1d14393d10d7b8f13124769fe6cd00a862a18414679"
   }
 }

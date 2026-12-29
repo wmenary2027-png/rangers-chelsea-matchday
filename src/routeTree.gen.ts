@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiPublicAlertsRouteImport } from './routes/api/public/alerts'
 import { Route as ApiPublicFitnessRouteImport } from './routes/api/public/fitness'
 import { Route as ApiPublicNewsRouteImport } from './routes/api/public/news'
+import { Route as ApiPublicSummaryRouteImport } from './routes/api/public/summary'
 import { Route as ApiPublicTvRouteImport } from './routes/api/public/tv'
 import { Route as ApiPublicVersionRouteImport } from './routes/api/public/version'
 import { Route as ApiPublicJobsMatchAlertsRouteImport } from './routes/api/public/jobs/match-alerts'
@@ -37,6 +38,11 @@ const ApiPublicNewsRoute = ApiPublicNewsRouteImport.update({
   path: '/api/public/news',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSummaryRoute = ApiPublicSummaryRouteImport.update({
+  id: '/api/public/summary',
+  path: '/api/public/summary',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTvRoute = ApiPublicTvRouteImport.update({
   id: '/api/public/tv',
   path: '/api/public/tv',
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/api/public/alerts': typeof ApiPublicAlertsRoute
   '/api/public/fitness': typeof ApiPublicFitnessRoute
   '/api/public/news': typeof ApiPublicNewsRoute
+  '/api/public/summary': typeof ApiPublicSummaryRoute
   '/api/public/tv': typeof ApiPublicTvRoute
   '/api/public/version': typeof ApiPublicVersionRoute
   '/api/public/jobs/match-alerts': typeof ApiPublicJobsMatchAlertsRoute
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/api/public/alerts': typeof ApiPublicAlertsRoute
   '/api/public/fitness': typeof ApiPublicFitnessRoute
   '/api/public/news': typeof ApiPublicNewsRoute
+  '/api/public/summary': typeof ApiPublicSummaryRoute
   '/api/public/tv': typeof ApiPublicTvRoute
   '/api/public/version': typeof ApiPublicVersionRoute
   '/api/public/jobs/match-alerts': typeof ApiPublicJobsMatchAlertsRoute
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   '/api/public/alerts': typeof ApiPublicAlertsRoute
   '/api/public/fitness': typeof ApiPublicFitnessRoute
   '/api/public/news': typeof ApiPublicNewsRoute
+  '/api/public/summary': typeof ApiPublicSummaryRoute
   '/api/public/tv': typeof ApiPublicTvRoute
   '/api/public/version': typeof ApiPublicVersionRoute
   '/api/public/jobs/match-alerts': typeof ApiPublicJobsMatchAlertsRoute
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | '/api/public/alerts'
     | '/api/public/fitness'
     | '/api/public/news'
+    | '/api/public/summary'
     | '/api/public/tv'
     | '/api/public/version'
     | '/api/public/jobs/match-alerts'
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/api/public/alerts'
     | '/api/public/fitness'
     | '/api/public/news'
+    | '/api/public/summary'
     | '/api/public/tv'
     | '/api/public/version'
     | '/api/public/jobs/match-alerts'
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | '/api/public/alerts'
     | '/api/public/fitness'
     | '/api/public/news'
+    | '/api/public/summary'
     | '/api/public/tv'
     | '/api/public/version'
     | '/api/public/jobs/match-alerts'
@@ -117,6 +129,7 @@ export interface RootRouteChildren {
   ApiPublicAlertsRoute: typeof ApiPublicAlertsRoute
   ApiPublicFitnessRoute: typeof ApiPublicFitnessRoute
   ApiPublicNewsRoute: typeof ApiPublicNewsRoute
+  ApiPublicSummaryRoute: typeof ApiPublicSummaryRoute
   ApiPublicTvRoute: typeof ApiPublicTvRoute
   ApiPublicVersionRoute: typeof ApiPublicVersionRoute
   ApiPublicJobsMatchAlertsRoute: typeof ApiPublicJobsMatchAlertsRoute
@@ -152,6 +165,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicNewsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/summary': {
+      id: '/api/public/summary'
+      path: '/api/public/summary'
+      fullPath: '/api/public/summary'
+      preLoaderRoute: typeof ApiPublicSummaryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/tv': {
       id: '/api/public/tv'
       path: '/api/public/tv'
@@ -181,6 +201,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAlertsRoute: ApiPublicAlertsRoute,
   ApiPublicFitnessRoute: ApiPublicFitnessRoute,
   ApiPublicNewsRoute: ApiPublicNewsRoute,
+  ApiPublicSummaryRoute: ApiPublicSummaryRoute,
   ApiPublicTvRoute: ApiPublicTvRoute,
   ApiPublicVersionRoute: ApiPublicVersionRoute,
   ApiPublicJobsMatchAlertsRoute: ApiPublicJobsMatchAlertsRoute,

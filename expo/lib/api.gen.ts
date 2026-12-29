@@ -59,6 +59,19 @@ export function getClubNews(input: GetClubNewsInput): Promise<GetClubNewsOutput>
   return api.get<GetClubNewsOutput>(`/api/public/news` + "?input=" + encodeURIComponent(JSON.stringify(input)));
 }
 
+export interface GetMatchSummaryInput {
+  matchId: string;
+}
+export interface GetMatchSummaryOutput {
+  summary: string | null;
+  writtenAt: string | null;
+  unavailable: boolean;
+  paused: boolean;
+}
+export function getMatchSummary(input: GetMatchSummaryInput): Promise<GetMatchSummaryOutput> {
+  return api.get<GetMatchSummaryOutput>(`/api/public/summary` + "?input=" + encodeURIComponent(JSON.stringify(input)));
+}
+
 export interface GetTvPageOutput {
   html: string;
 }
