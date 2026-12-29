@@ -15,3 +15,4 @@
 - [x] Transfer fees shown in pounds, not euros
 - [x] Injuries: Chelsea also read from the Premier League fitness notes, doubts listed
 - [ ] Classic moments: many more videos for both clubs (hours of content)
+- [x] Player page fitness must come from the injuries list (Chermiti showed as available)

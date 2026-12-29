@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { homeLeague, liveTable, type Match, parseMeetings, record, type TableRow } from "./football";
 import { shareText } from "./share";
-import { backWords, fitnessNotes, inPounds, mergeAbsences, parseAbsences, parseFitness, parseMoves, samePlayer, seasonYear } from "./transfermarkt";
+import { backWords, fitnessNotes, fitnessWords, inPounds, mergeAbsences, parseAbsences, parseFitness, parseMoves, samePlayer, seasonYear } from "./transfermarkt";
 
 const row = (teamId: string, rank: number, points: number, gd: number, played = 19): TableRow => ({
   rank, teamId, name: teamId, played, won: 0, drawn: 0, lost: 0, goalDifference: gd > 0 ? `+${gd}` : String(gd), goalsFor: 20 + gd, goalsAgainst: 20, points,
@@ -129,4 +129,12 @@ test("transfer fees are said in pounds, never euros", () => {
   expect(inPounds("€999K", 0.85)).toBe("£849K");
   expect(inPounds("free transfer", 0.8)).toBe("free transfer");
   expect(inPounds("€138.00M", 0.83415)).not.toContain("€");
+});
+
+test("a player on the injuries list is never called available on his own page", () => {
+  const list = [{ name: "Youssef Chermiti", kind: "injury" as const, reason: "Cruciate ligament tear" }];
+  expect(fitnessWords("Youssef Chermiti", false, list)).toBe("Injured. Cruciate ligament tear. No return date");
+  expect(fitnessWords("Nicolas Raskin", false, list)).toBe("Available");
+  expect(fitnessWords("Nicolas Raskin", false, undefined)).toBe("Checking");
+  expect(fitnessWords("Nicolas Raskin", true, [])).toBe("Injured");
 });

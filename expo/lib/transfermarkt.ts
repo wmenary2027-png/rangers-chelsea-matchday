@@ -258,3 +258,17 @@ export function movesInPounds(moves: Moves, rate: number): Moves {
   const each = (list: Move[]) => list.map((m) => ({ ...m, terms: inPounds(m.terms, rate) }));
   return { in: each(moves.in), out: each(moves.out) };
 }
+
+/**
+ * A player's fitness as his own page says it, from the same list the squad shows: never "Available" for a man on it,
+ * nor before the list has been read.
+ */
+export function fitnessWords(name: string, flagged: boolean, absences: Absence[] | undefined): string {
+  const out = absences?.find((a) => samePlayer(name, a.name));
+  if (out) {
+    const state = out.kind === "suspension" ? "Suspended" : out.kind === "doubt" ? "Doubtful" : "Injured";
+    return `${state}. ${out.reason}. ${backWords(out)}`;
+  }
+  if (flagged) return "Injured";
+  return absences ? "Available" : "Checking";
+}

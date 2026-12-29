@@ -9,6 +9,8 @@ import { type ClubKey, clubs } from "@/lib/football";
 import { readable } from "@/lib/layout";
 import { useClubData } from "@/lib/store";
 import { fonts } from "@/lib/theme";
+import { fitnessWords } from "@/lib/transfermarkt";
+import { useAbsences } from "@/lib/useCached";
 
 const outfield: [string, string][] = [
   ["appearances", "Games"],
@@ -40,6 +42,7 @@ export default function PlayerScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ club: string; id: string }>();
   const clubKey: ClubKey = params.club === "chelsea" ? "chelsea" : "rangers";
+  const absences = useAbsences(clubKey);
   const club = clubs[clubKey];
   const { data, loading } = useClubData(clubKey);
   const player = data?.squad?.find((p) => p.id === params.id);
@@ -99,7 +102,7 @@ export default function PlayerScreen() {
       {born ? <Fact label="Born" value={born} /> : null}
       {player.nationality ? <Fact label="Nationality" value={player.nationality} /> : null}
       {player.heightCm ? <Fact label="Height" value={`${player.heightCm} cm`} /> : null}
-      <Fact label="Fitness" value={player.injured ? "Injured" : "Available"} />
+      <Fact label="Fitness" value={fitnessWords(player.name, player.injured, absences.value)} />
 
       {data ? (
         <Text className="pt-group text-center text-[13px] leading-[18px] text-muted-foreground">
