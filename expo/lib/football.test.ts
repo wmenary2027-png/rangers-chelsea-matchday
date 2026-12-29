@@ -94,12 +94,19 @@ test("the squad runs keepers, defenders, midfielders, forwards, by shirt number"
   expect(squad[2].heightCm).toBe(183);
 });
 
-test("match details keep goals and cards and drop substitutions", () => {
+test("match details list goals, cards and named substitutions in order", () => {
   const detail = parseMatchDetail(
     {
       keyEvents: [
         { id: "1", type: { text: "Goal" }, clock: { displayValue: "6'" }, team: { id: "257" }, participants: [{ athlete: { displayName: "A" } }] },
         { id: "2", type: { text: "Substitution" }, team: { id: "260" } },
+        {
+          id: "4",
+          type: { text: "Substitution" },
+          clock: { displayValue: "30'" },
+          team: { id: "257" },
+          participants: [{ athlete: { displayName: "On" } }, { athlete: { displayName: "Off" } }],
+        },
         { id: "3", type: { text: "Yellow Card" }, clock: { displayValue: "40'" }, team: { id: "260" }, participants: [{ athlete: { displayName: "B" } }] },
       ],
     },
@@ -107,8 +114,11 @@ test("match details keep goals and cards and drop substitutions", () => {
   );
   expect(detail.moments.map((m) => [m.kind, m.home])).toEqual([
     ["Goal", false],
+    ["Substitution", false],
     ["Yellow Card", true],
   ]);
+  expect(detail.moments[1]).toMatchObject({ player: "On", off: "Off" });
+  expect(detail.lineUps).toBeUndefined();
 });
 
 test("the highlights search names both teams", () => {
@@ -173,4 +183,48 @@ test("a match with real figures shows them all, a 0 among them included", () => 
   expect(detail.factsMissing).toBe(false);
   expect(detail.facts.find((f) => f.label === "Shots")).toEqual({ label: "Shots", home: "12", away: "0" });
   expect(detail.facts.find((f) => f.label === "Offsides")).toEqual({ label: "Offsides", home: "0", away: "0" });
+});
+
+import { parseForms, scorers, withForms } from "./football";
+
+test("line-ups list the eleven from the goalkeeper forward, then the bench", () => {
+  const man = (id: string, starter: boolean, place: string, extra = {}) => ({
+    starter,
+    jersey: id,
+    formationPlace: place,
+    athlete: { id, displayName: `P${id}` },
+    position: { abbreviation: starter ? "CM" : "SUB" },
+    ...extra,
+  });
+  const side = (teamId: string) => ({
+    team: { id: teamId },
+    formation: "4-3-3",
+    roster: [man("9", true, "9", { subbedOut: true }), man("1", true, "1"), man("12", false, "0", { subbedIn: true }), man("13", false, "0")],
+  });
+  const detail = parseMatchDetail({ rosters: [side("257"), side("260")] }, "260");
+  const home = detail.lineUps?.home;
+  expect(home?.formation).toBe("4-3-3");
+  expect(home?.starters.map((p) => [p.name, p.changed])).toEqual([["P1", false], ["P9", true]]);
+  expect(home?.bench.map((p) => [p.name, p.changed, p.position])).toEqual([["P12", true, undefined], ["P13", false, undefined]]);
+});
+
+test("each team's form is its last five results, oldest first", () => {
+  const game = (id: string, date: string, home: number, away: number, state = "post") => ({
+    id,
+    date,
+    competitions: [{ status: { type: { state } }, competitors: [{ team: { id: "257" }, score: String(home) }, { team: { id: "260" }, score: String(away) }] }],
+  });
+  const forms = parseForms([
+    { events: [game("2", "2026-11-08T15:00Z", 0, 0), game("1", "2026-11-01T15:00Z", 0, 1)] },
+    { events: [game("3", "2026-12-01T15:00Z", 2, 0), game("4", "2026-12-08T15:00Z", 1, 0), game("5", "2026-12-15T15:00Z", 3, 1), game("6", "2026-12-20T15:00Z", 2, 1), game("7", "2026-12-30T15:00Z", 0, 0, "pre"), game("3", "2026-12-01T15:00Z", 2, 0)] },
+  ]);
+  expect(forms["257"]).toEqual(["D", "W", "W", "W", "W"]);
+  expect(forms["260"]).toEqual(["D", "L", "L", "L", "L"]);
+  const row = { rank: 1, teamId: "257", name: "Rangers", played: 1, won: 1, drawn: 0, lost: 0, goalDifference: "+1", goalsFor: 1, goalsAgainst: 0, points: 3 };
+  expect(withForms([row, { ...row, teamId: "999" }], forms).map((r) => r.form?.length)).toEqual([5, undefined]);
+});
+
+test("the scorers chart ranks by goals, then assists, and leaves out players with neither", () => {
+  const player = (name: string, totalGoals: number, goalAssists: number) => ({ id: name, name, position: "Forward", injured: false, stats: { totalGoals, goalAssists } });
+  expect(scorers([player("A", 0, 0), player("B", 3, 1), player("C", 3, 4), player("D", 0, 2)]).map((x) => x.player.name)).toEqual(["C", "B", "D"]);
 });

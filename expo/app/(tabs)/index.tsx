@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Pressable, View } from "react-native";
 
+import { AlertsRow } from "@/components/match/AlertsRow";
 import { ClubScreen, SectionTitle } from "@/components/match/ClubScreen";
 import { CoverNote, MatchHero } from "@/components/match/MatchHero";
 import { MatchRow } from "@/components/match/MatchRow";
@@ -61,6 +62,7 @@ export default function FixturesScreen() {
       lead={(data, club) => (
         <View>
           <Standing data={data} club={club} />
+          <AlertsRow club={club} />
           <SectionTitle>Coming up</SectionTitle>
         </View>
       )}

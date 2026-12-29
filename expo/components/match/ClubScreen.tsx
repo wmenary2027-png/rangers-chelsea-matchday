@@ -29,6 +29,8 @@ interface ClubScreenProps<T> {
   renderRow: (item: T, club: Club) => ReactElement;
   keyOf: (item: T) => string;
   separator?: boolean;
+  /** Something else to renew when the list is pulled down, beside the scores. */
+  onPull?: () => void;
   /** A line under the rows saying where they come from. */
   note?: string;
   /** Said in place of the rows when there are none. */
@@ -38,7 +40,7 @@ interface ClubScreenProps<T> {
 const skeletonRows = ["a", "b", "c", "d", "e", "f"];
 
 /** One tab's screen: the cover, then a list, for whichever club is selected. Handles waiting, failing and refreshing. */
-export function ClubScreen<T>({ hero, above, lead, rows, renderRow, keyOf, separator = true, empty, note }: ClubScreenProps<T>) {
+export function ClubScreen<T>({ hero, above, lead, rows, renderRow, keyOf, separator = true, empty, note, onPull }: ClubScreenProps<T>) {
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
   const { club } = useClub();
@@ -48,8 +50,9 @@ export function ClubScreen<T>({ hero, above, lead, rows, renderRow, keyOf, separ
 
   const onRefresh = useCallback(() => {
     setPulling(true);
+    onPull?.();
     void refresh(club.key).finally(() => setPulling(false));
-  }, [club.key]);
+  }, [club.key, onPull]);
 
   // The native tab bars leave the bottom to the screen; iPhone's floats over the content.
   const bottom = Platform.OS === "web" ? clearance : insets.bottom + (Platform.OS === "ios" ? 64 : 0);

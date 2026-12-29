@@ -7,9 +7,10 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MatchHero } from "@/components/match/MatchHero";
+import { SegmentedControl } from "@/components/native";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
-import { type ClubKey, clubs, fetchMatchDetail, type Match, type MatchDetail, type Moment } from "@/lib/football";
+import { type ClubKey, clubs, fetchMatchDetail, type LinePlayer, type LineUp, type Match, type MatchDetail, type Moment } from "@/lib/football";
 import { readable } from "@/lib/layout";
 import { useClubData } from "@/lib/store";
 import { openHighlights, useHighlight } from "@/lib/useHighlight";
@@ -31,20 +32,26 @@ function Heading({ children }: { children: string }) {
 
 function MomentRow({ moment, match }: { moment: Moment; match: Match }) {
   const card = /card/i.test(moment.kind);
+  const change = /substitution/i.test(moment.kind);
   const team = moment.home ? match.home.name : match.away.name;
+  const detail = change
+    ? `${moment.off ? `On for ${moment.off}` : "Substitution"}, ${team}`
+    : /own/i.test(moment.kind)
+      ? `Own goal, counts for ${team}`
+      : `${moment.kind}, ${team}`;
   return (
     <View
       accessible
-      accessibilityLabel={`${moment.minute}, ${moment.kind}, ${moment.player}, ${team}`}
+      accessibilityLabel={`${moment.minute}, ${moment.player}, ${detail}`}
       className="min-h-[52px] flex-row items-center gap-item px-margin py-stack"
     >
       <Text style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 26 }} className="w-[52px] text-primary">
         {moment.minute}
       </Text>
       <View className="flex-1">
-        <Text className={cn("text-[17px] leading-[22px]", !card && "font-semibold")}>{moment.player}</Text>
+        <Text className={cn("text-[17px] leading-[22px]", !card && !change && "font-semibold")}>{moment.player}</Text>
         <Text className="text-[13px] leading-[18px] text-muted-foreground">
-          {/own/i.test(moment.kind) ? `Own goal, counts for ${team}` : `${moment.kind}, ${team}`}
+          {detail}
         </Text>
       </View>
       {card ? (
@@ -54,6 +61,59 @@ function MomentRow({ moment, match }: { moment: Moment; match: Match }) {
         />
       ) : null}
     </View>
+  );
+}
+
+function LineRow({ player, note }: { player: LinePlayer; note?: string }) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${player.number ? `Number ${player.number}, ` : ""}${player.name}${note ? `, ${note}` : ""}`}
+      className="min-h-[44px] flex-row items-center gap-item px-margin"
+    >
+      <Text
+        style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 26, fontVariant: ["tabular-nums"] }}
+        className="w-[36px] text-primary"
+      >
+        {player.number ?? "–"}
+      </Text>
+      <Text numberOfLines={1} className="flex-1 text-[17px] leading-[22px]">
+        {player.name}
+      </Text>
+      {note ? <Text className="text-[13px] leading-[18px] text-muted-foreground">{note}</Text> : null}
+    </View>
+  );
+}
+
+function LineUps({ lineUps, match, own }: { lineUps: { home: LineUp; away: LineUp }; match: Match; own: "home" | "away" }) {
+  const [side, setSide] = useState<"home" | "away">(own);
+  const line = lineUps[side];
+  return (
+    <>
+      <Heading>Line-ups</Heading>
+      <View className="px-margin pb-stack">
+        <SegmentedControl
+          options={[
+            { value: "home", label: match.home.name },
+            { value: "away", label: match.away.name },
+          ]}
+          value={side}
+          onChange={setSide}
+        />
+      </View>
+      {line.formation ? (
+        <Text className="px-margin py-stack text-[13px] leading-[18px] text-muted-foreground">Starting eleven, {line.formation}</Text>
+      ) : null}
+      {line.starters.map((p) => (
+        <LineRow key={p.id} player={p} note={p.changed ? "Went off" : undefined} />
+      ))}
+      {line.bench.length > 0 ? (
+        <Text className="px-margin pb-stack pt-inset text-[13px] leading-[18px] text-muted-foreground">Substitutes</Text>
+      ) : null}
+      {line.bench.map((p) => (
+        <LineRow key={p.id} player={p} note={p.changed ? "Came on" : undefined} />
+      ))}
+    </>
   );
 }
 
@@ -165,7 +225,7 @@ export default function MatchScreen() {
 
         {played ? (
           <>
-            <Heading>Goals and cards</Heading>
+            <Heading>Timeline</Heading>
             {!detail && !failed ? (
               <View className="gap-item px-margin">
                 {[0, 1, 2].map((i) => (
@@ -181,8 +241,19 @@ export default function MatchScreen() {
             ) : null}
             {detail?.moments.map((m) => <MomentRow key={m.id} moment={m} match={match} />)}
             {detail && detail.moments.length === 0 ? (
-              <Text className="px-margin text-[17px] leading-[22px] text-muted-foreground">No goals or cards recorded.</Text>
+              <Text className="px-margin text-[17px] leading-[22px] text-muted-foreground">No goals, cards or substitutions recorded.</Text>
             ) : null}
+          </>
+        ) : null}
+
+        {detail?.lineUps ? (
+          <LineUps lineUps={detail.lineUps} match={match} own={match.atHome ? "home" : "away"} />
+        ) : detail && !played ? (
+          <>
+            <Heading>Line-ups</Heading>
+            <Text className="px-margin text-[17px] leading-[22px] text-muted-foreground">
+              The teams are named about an hour before kick-off.
+            </Text>
           </>
         ) : null}
 

@@ -43,3 +43,15 @@ export function clockTime(t: number): string {
   const d = new Date(t);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
+
+/** How long ago something was published, in a fan's words. */
+export function ago(iso: string, now: number): string {
+  const at = new Date(iso).getTime();
+  const minutes = Math.max(0, Math.round((now - at) / 60_000));
+  if (minutes < 60) return minutes <= 1 ? "Just now" : `${minutes} min ago`;
+  const days = Math.round((startOfDay(now) - startOfDay(at)) / DAY);
+  if (days === 0 || minutes < 6 * 60) return `${Math.floor(minutes / 60)} hr ago`;
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+  return shortDate(iso);
+}

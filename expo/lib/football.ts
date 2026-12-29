@@ -69,7 +69,11 @@ export interface TableRow {
   drawn: number;
   lost: number;
   goalDifference: string;
+  goalsFor: number;
+  goalsAgainst: number;
   points: number;
+  /** The last five league results, oldest first. */
+  form?: Outcome[];
 }
 
 export interface Player {
@@ -93,9 +97,12 @@ export interface Player {
 export interface Moment {
   id: string;
   minute: string;
-  /** Goal, Own Goal, Penalty, Yellow Card, Red Card. */
+  /** Goal, Own Goal, Penalty, Yellow Card, Red Card, Substitution. */
   kind: string;
+  /** Who scored or was booked; for a substitution, who came on. */
   player: string;
+  /** For a substitution, who went off. */
+  off?: string;
   /** True when it belongs to the home side. */
   home: boolean;
 }
@@ -108,8 +115,26 @@ export interface Clip {
   seconds?: number;
 }
 
+export interface LinePlayer {
+  id: string;
+  name: string;
+  number?: string;
+  /** The feed's short name for where he lined up, such as G, LB or CM. */
+  position?: string;
+  /** A substitute who came on, or a starter who went off. */
+  changed: boolean;
+}
+
+export interface LineUp {
+  formation?: string;
+  starters: LinePlayer[];
+  bench: LinePlayer[];
+}
+
 export interface MatchDetail {
   moments: Moment[];
+  /** Both teams as named for the match; missing until the teams are announced. */
+  lineUps?: { home: LineUp; away: LineUp };
   clips: Clip[];
   /** Label, home figure, away figure. */
   facts: { label: string; home: string; away: string }[];
@@ -224,6 +249,8 @@ export function parseTable(json: Json, teamId: string): TableRow[] {
     drawn: Number(stat(e, "ties")?.value ?? 0),
     lost: Number(stat(e, "losses")?.value ?? 0),
     goalDifference: String(stat(e, "pointDifferential")?.displayValue ?? "0"),
+    goalsFor: Number(stat(e, "pointsFor")?.value ?? 0),
+    goalsAgainst: Number(stat(e, "pointsAgainst")?.value ?? 0),
     points: Number(stat(e, "points")?.value ?? 0),
   }));
   return rows.sort((a, b) => a.rank - b.rank);
@@ -269,17 +296,74 @@ const factLabels: Record<string, string> = {
   saves: "Saves",
 };
 
-/** A match's goals and cards, its figures, and any clips the feed carries. Substitutions are left out. */
+function parseLineUp(team: Json | undefined): LineUp | undefined {
+  const players: Json[] = team?.roster ?? [];
+  const line = (p: Json): LinePlayer => {
+    const position = p.position?.abbreviation;
+    return {
+      id: String(p.athlete?.id ?? p.jersey ?? ""),
+      name: p.athlete?.displayName ?? p.athlete?.fullName ?? "",
+      number: p.jersey || undefined,
+      position: position && position !== "SUB" ? position : undefined,
+      changed: !!(p.starter ? p.subbedOut : p.subbedIn),
+    };
+  };
+  const starters = players.filter((p) => p.starter).map(line);
+  if (starters.length === 0) return undefined;
+  // The feed numbers the places from the goalkeeper forward.
+  const place = (id: string) => Number(players.find((p) => String(p.athlete?.id) === id)?.formationPlace) || 99;
+  starters.sort((a, b) => place(a.id) - place(b.id));
+  return { formation: team?.formation || undefined, starters, bench: players.filter((p) => !p.starter).map(line) };
+}
+
+/** Each club's last five league results, oldest first, worked out from the league's finished matches. */
+export function parseForms(months: Json[]): Record<string, Outcome[]> {
+  const played: { at: string; id: string; outcome: Outcome }[] = [];
+  const seen = new Set<string>();
+  for (const json of months) {
+    for (const e of json?.events ?? []) {
+      const comp = e?.competitions?.[0];
+      if (seen.has(String(e?.id)) || parseState(comp?.status?.type) !== "finished") continue;
+      seen.add(String(e.id));
+      const [a, b] = (comp.competitors ?? []).map(parseSide) as Side[];
+      if (a?.score === undefined || b?.score === undefined) continue;
+      const result = (own: number, other: number): Outcome => (own > other ? "W" : own < other ? "L" : "D");
+      played.push({ at: e.date, id: a.id, outcome: result(a.score, b.score) }, { at: e.date, id: b.id, outcome: result(b.score, a.score) });
+    }
+  }
+  played.sort((x, y) => new Date(x.at).getTime() - new Date(y.at).getTime());
+  const out: Record<string, Outcome[]> = {};
+  for (const p of played) out[p.id] = [...(out[p.id] ?? []), p.outcome].slice(-5);
+  return out;
+}
+
+export function withForms(table: TableRow[], forms: Record<string, Outcome[]>): TableRow[] {
+  return table.map((row) => (forms[row.teamId] ? { ...row, form: forms[row.teamId] } : row));
+}
+
+/** The players with a league goal or an assist this season, most goals first. */
+export function scorers(squad: Player[]): { player: Player; goals: number; assists: number }[] {
+  return squad
+    .map((player) => ({ player, goals: player.stats.totalGoals ?? 0, assists: player.stats.goalAssists ?? 0 }))
+    .filter((x) => x.goals > 0 || x.assists > 0)
+    .sort((a, b) => b.goals - a.goals || b.assists - a.assists || a.player.name.localeCompare(b.player.name));
+}
+
+/** A match's goals, cards and substitutions in order, its line-ups, its figures, and any clips the feed carries. */
 export function parseMatchDetail(json: Json, homeId: string): MatchDetail {
   const moments: Moment[] = [];
   for (const e of json?.keyEvents ?? []) {
     const kind = String(e?.type?.text ?? "");
-    if (!/goal|card|penalty/i.test(kind)) continue;
+    if (!/goal|card|penalty|substitution/i.test(kind)) continue;
+    const on = e.participants?.[0]?.athlete?.displayName;
+    // A substitution with no names says nothing.
+    if (/substitution/i.test(kind) && !on) continue;
     moments.push({
       id: String(e.id),
       minute: e.clock?.displayValue ?? "",
       kind,
-      player: e.participants?.[0]?.athlete?.displayName ?? String(e.shortText ?? "").replace(kind, "").trim(),
+      player: on ?? String(e.shortText ?? "").replace(kind, "").trim(),
+      off: /substitution/i.test(kind) ? e.participants?.[1]?.athlete?.displayName : undefined,
       home: String(e.team?.id) === homeId,
     });
   }
@@ -310,7 +394,17 @@ export function parseMatchDetail(json: Json, homeId: string): MatchDetail {
     const url = v?.links?.web?.href ?? v?.links?.mobile?.href ?? v?.links?.source?.href;
     return url ? [{ id: String(v.id), title: v.headline ?? "Match clip", thumbnail: v.thumbnail, url, seconds: v.duration }] : [];
   });
-  return { moments, clips, facts, factsMissing: played && !recorded, attendance: json?.gameInfo?.attendance || undefined };
+  const rosters: Json[] = json?.rosters ?? [];
+  const homeLine = parseLineUp(rosters.find((t) => String(t.team?.id) === homeId));
+  const awayLine = parseLineUp(rosters.find((t) => String(t.team?.id) !== homeId));
+  return {
+    moments,
+    lineUps: homeLine && awayLine ? { home: homeLine, away: awayLine } : undefined,
+    clips,
+    facts,
+    factsMissing: played && !recorded,
+    attendance: json?.gameInfo?.attendance || undefined,
+  };
 }
 
 /** Sorts every match the feed returned into what is coming, what is on now and what is done. */
@@ -380,18 +474,36 @@ async function getJson(url: string): Promise<Json> {
   return res.json();
 }
 
+const FORMS_MS = 20 * 60_000;
+const forms: Record<string, { at: number; value: Record<string, Outcome[]> }> = {};
+
+/** The league's matches of this month and last, which hold every team's last five. Asked for at most every 20 minutes. */
+async function fetchForms(club: Club): Promise<Record<string, Outcome[]>> {
+  const known = forms[club.league];
+  if (known && Date.now() - known.at < FORMS_MS) return known.value;
+  const month = (d: Date) => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  const now = new Date();
+  const before = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  const board = `${API}/site/v2/sports/soccer/${club.league}/scoreboard?limit=200&dates=`;
+  const value = parseForms(await Promise.all([getJson(board + month(before)), getJson(board + month(now))]));
+  forms[club.league] = { at: Date.now(), value };
+  return value;
+}
+
 export async function fetchClubData(club: Club): Promise<ClubData> {
   const schedule = `${API}/site/v2/sports/soccer/all/teams/${club.teamId}/schedule`;
-  const [played, coming, standings, roster] = await Promise.all([
+  const [played, coming, standings, roster, round] = await Promise.all([
     getJson(schedule),
     getJson(`${schedule}?fixture=true`),
     getJson(`${API}/v2/sports/soccer/${club.league}/standings`),
     // The squad is an extra: a miss here must not cost the scores.
     getJson(`${API}/site/v2/sports/soccer/${club.league}/teams/${club.teamId}/roster`).catch(() => ({})),
+    // So is each team's recent form.
+    fetchForms(club).catch(() => ({})),
   ]);
   return arrange(
     [...parseSchedule(played, club.teamId), ...parseSchedule(coming, club.teamId)],
-    parseTable(standings, club.teamId),
+    withForms(parseTable(standings, club.teamId), round),
     Date.now(),
     parseSquad(roster),
   );

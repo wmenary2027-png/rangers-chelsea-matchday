@@ -63,6 +63,7 @@ const material: Partial<Record<string, AndroidSymbol>> = {
   hourglass: "hourglass_empty",
   bell: "notifications",
   "bell.badge": "notifications_active",
+  "bell.slash": "notifications_off",
   envelope: "mail",
   phone: "call",
   message: "chat_bubble",

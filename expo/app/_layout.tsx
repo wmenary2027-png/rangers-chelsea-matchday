@@ -14,6 +14,7 @@ import { LovablePreviewErrorReporter } from "../components/lovable-preview-error
 import { isEmbeddedWeb, LovablePreviewSafeArea } from "../components/lovable-preview-safe-area";
 import { LovablePreviewTextSelection } from "../components/lovable-preview-text-selection";
 import { LovableSimulatorGuard } from "../components/lovable-simulator-guard";
+import { MatchAlerts } from "../components/match/MatchAlerts";
 import { platformStackOptions } from "../components/native/stackOptions";
 import { OSBridge } from "../components/os/OSBridge";
 import { ExpandHost } from "../components/ui/ExpandCard";
@@ -89,6 +90,7 @@ export default function RootLayout() {
                 <OSBridge />
                 <StatusBar style="auto" />
                 <ClubProvider>
+                <MatchAlerts />
                 <ExpandHost>
                   <Stack
                     screenOptions={{
