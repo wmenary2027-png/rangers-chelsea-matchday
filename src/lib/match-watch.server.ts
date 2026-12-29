@@ -36,30 +36,74 @@ function fromRow(row: Row): Watched | undefined {
   };
 }
 
-/** Sends one notification to every phone subscribed to the club's topic. */
-export async function sendToClub(club: ClubKey, push: Push, matchId: string, validateOnly = false): Promise<void> {
+const GATEWAY = "https://connector-gateway.lovable.dev/firebase_messaging/v1/projects/_/messages:send";
+
+type Sent = "sent" | "gone" | "failed";
+
+/** Sends one notification to one phone. "gone" means Firebase no longer knows the phone. */
+async function sendToPhone(token: string, club: ClubKey, push: Push, matchId: string, validateOnly = false): Promise<Sent> {
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const connectionKey = process.env["FIREBASE_MESSAGING_API_KEY"];
   if (!lovableKey || !connectionKey) throw new Error("Firebase is not connected to this project");
-  const res = await fetch("https://connector-gateway.lovable.dev/firebase_messaging/v1/projects/_/messages:send", {
+  const res = await fetch(GATEWAY, {
     method: "POST",
     headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": connectionKey, "Content-Type": "application/json" },
     body: JSON.stringify({
       ...(validateOnly ? { validate_only: true } : {}),
       message: {
-        topic: club,
+        token,
         notification: { title: push.title, body: push.body },
-        data: { club, matchId },
-        android: { priority: "HIGH" },
+        // "kind" tells the app which of its notifications this is, so a tap opens the match.
+        data: { kind: "score", club, matchId },
+        android: { priority: "HIGH", notification: { channel_id: "score" } },
         apns: { payload: { aps: { sound: "default" } } },
       },
     }),
   });
-  if (!res.ok) {
-    const detail = await res.text();
-    console.error(`Firebase send failed [${res.status}]: ${detail}`);
-    throw new Error(`Firebase send failed [${res.status}]: ${detail}`);
+  if (res.ok) return "sent";
+  const detail = await res.text();
+  if (res.status === 404 || (res.status === 400 && /registration token/i.test(detail))) return "gone";
+  console.error(`Firebase send failed [${res.status}]: ${detail}`);
+  return "failed";
+}
+
+/** Whether Firebase accepts this as a real phone of this app; nothing is delivered. */
+export async function knownPhone(token: string): Promise<boolean> {
+  const answer = await sendToPhone(token, "rangers", { title: "Check", body: "Check" }, "0", true);
+  if (answer === "failed") throw new Error("Firebase could not check the phone");
+  return answer === "sent";
+}
+
+const PAGE = 500;
+const AT_ONCE = 25;
+
+/** Sends one notification to every phone that follows the club, and forgets phones Firebase no longer knows. */
+export async function sendToClub(club: ClubKey, push: Push, matchId: string): Promise<{ sent: number; failed: number }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const count = { sent: 0, failed: 0 };
+  let after = "";
+  for (;;) {
+    const { data, error } = await supabaseAdmin
+      .from("alert_phones")
+      .select("token")
+      .eq(club, true)
+      .gt("token", after)
+      .order("token")
+      .limit(PAGE);
+    if (error) throw error;
+    if (!data.length) break;
+    after = data[data.length - 1]!.token;
+    for (let i = 0; i < data.length; i += AT_ONCE) {
+      const batch = data.slice(i, i + AT_ONCE);
+      const answers = await Promise.all(batch.map((p) => sendToPhone(p.token, club, push, matchId).catch((): Sent => "failed")));
+      const gone = batch.filter((_, n) => answers[n] === "gone").map((p) => p.token);
+      count.sent += answers.filter((a) => a === "sent").length;
+      count.failed += answers.filter((a) => a === "failed").length;
+      if (gone.length) await supabaseAdmin.from("alert_phones").delete().in("token", gone);
+    }
+    if (data.length < PAGE) break;
   }
+  return count;
 }
 
 export async function watchMatches(now = Date.now()): Promise<{ club: ClubKey; sent?: string; state: string }[]> {

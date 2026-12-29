@@ -7,7 +7,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "pcc2f03ea24a5462dae1ea178d86d19f4",
-    "platforms": ["ios", "android", "web"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "ios": {
       "supportsTablet": false,
       "requireFullScreen": true,
@@ -27,7 +31,8 @@
       "expo-font"
     ],
     "android": {
-      "package": "app.pcc2f03ea24a5462dae1ea178d86d19f4"
+      "package": "app.pcc2f03ea24a5462dae1ea178d86d19f4",
+      "googleServicesFile": "./google-services.json"
     }
   }
 }

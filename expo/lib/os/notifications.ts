@@ -169,7 +169,9 @@ export function defineNotifications<K extends string>(kinds: Record<K, Notificat
 
   const kindOf = (content: { categoryIdentifier?: string | null; data?: Record<string, unknown> | null }) => {
     const lov = content.data?.lov as { kind?: string } | undefined;
-    return lov?.kind ?? content.categoryIdentifier ?? "";
+    // A notification sent by the server names its kind as plain text.
+    const sent = typeof content.data?.kind === "string" ? content.data.kind : undefined;
+    return lov?.kind ?? sent ?? content.categoryIdentifier ?? "";
   };
 
   function contentFor(scope: string, p: Planned<K>, r: Request): Notifications.NotificationContentInput {
@@ -268,7 +270,9 @@ export function defineNotifications<K extends string>(kinds: Record<K, Notificat
     const key = `${n.request.identifier}|${n.date}|${r.actionIdentifier}`;
     if (handled.has(key) || r.actionIdentifier === "com.apple.UNNotificationDismissActionIdentifier") return;
     handled.add(key);
-    const c = n.request.content;
+    const pushed = (n.request.trigger as { type?: string; remoteMessage?: { data?: Record<string, unknown> } } | null) ?? undefined;
+    // A server notification tapped while the app was closed can carry its data only on the message itself.
+    const c = { ...n.request.content, data: { ...pushed?.remoteMessage?.data, ...n.request.content.data } };
     const kind = kindOf(c);
     // Not one of this set's kinds: leave it, and its snooze, to whoever sent it.
     if (!(kind in kinds)) return;
@@ -316,7 +320,9 @@ export function defineNotifications<K extends string>(kinds: Record<K, Notificat
   if (native) {
     Notifications.setNotificationHandler({
       handleNotification: async (n) => {
-        const silent = kinds[kindOf(n.request.content) as K]?.whileOpen === "silent";
+        // What the server sends is already on screen while the app is open.
+        const remote = (n.request.trigger as { type?: string } | null)?.type === "push";
+        const silent = remote || kinds[kindOf(n.request.content) as K]?.whileOpen === "silent";
         return { shouldShowBanner: !silent, shouldShowList: !silent, shouldPlaySound: !silent, shouldSetBadge: false };
       },
     });

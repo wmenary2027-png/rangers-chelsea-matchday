@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1068280199637",
+    "project_id": "chelsea-rangers",
+    "storage_bucket": "chelsea-rangers.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1068280199637:android:929388defb050e1261655c",
+        "android_client_info": {
+          "package_name": "app.pcc2f03ea24a5462dae1ea178d86d19f4"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFAb7GrEei38S_jysgZoBS7TmkBtJQnD8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

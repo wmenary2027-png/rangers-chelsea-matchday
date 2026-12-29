@@ -6,6 +6,19 @@ export { ApiError } from "./lovable-api";
 
 setTokenProvider(getAccessToken);
 
+export interface FollowClubsInput {
+  token: string;
+  platform: "android" | "ios";
+  rangers: boolean;
+  chelsea: boolean;
+}
+export interface FollowClubsOutput {
+  following: boolean;
+}
+export function followClubs(input: FollowClubsInput): Promise<FollowClubsOutput> {
+  return api.post<FollowClubsOutput>(`/api/public/alerts`, input);
+}
+
 export interface GetClubNewsInput {
   club: "rangers" | "chelsea";
 }

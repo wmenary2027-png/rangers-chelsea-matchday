@@ -9,6 +9,7 @@ import { success } from "@/lib/haptics";
 import type { NotificationEvent } from "@/lib/os/notifications";
 import { useClubData } from "@/lib/store";
 import { notifications, useAlertsWanted } from "@/lib/useAlerts";
+import { pushActive, usePush } from "@/lib/usePush";
 
 /** The match to watch for news: the one on now, the one just finished, or the next one. */
 function watched(data: ClubData | undefined, id?: string): Match | undefined {
@@ -30,6 +31,7 @@ export function MatchAlerts() {
   const rangers = useClubData("rangers").data;
   const chelsea = useClubData("chelsea").data;
   const toast = useToast();
+  usePush();
   const [news, setNews] = useState<Alert[]>([]);
   const seen = useRef<Partial<Record<ClubKey, { match: Match; at: number }>>>({});
   const told = useRef(new Set<string>());
@@ -63,7 +65,8 @@ export function MatchAlerts() {
       if (AppState.currentState === "active") {
         success();
         toast.show({ message: alert.title, symbol: "soccerball", duration: 6000 });
-      } else {
+      } else if (!pushActive()) {
+        // With the app in the background the server's own alert arrives; this one stands in when it cannot.
         setNews((list) => [...list.slice(-4), alert]);
       }
     }

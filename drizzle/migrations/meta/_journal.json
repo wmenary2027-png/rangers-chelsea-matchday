@@ -8,6 +8,13 @@
       "when": 1798555711551,
       "tag": "0000_create_match_watch",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798556743545,
+      "tag": "0001_create_alert_phones",
+      "breakpoints": true
     }
   ]
 }

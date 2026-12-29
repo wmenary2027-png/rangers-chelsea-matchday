@@ -14,6 +14,34 @@ export type Database = {
   }
   public: {
     Tables: {
+      alert_phones: {
+        Row: {
+          chelsea: boolean
+          created_at: string
+          platform: string
+          rangers: boolean
+          token: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          chelsea?: boolean
+          created_at?: string
+          platform: string
+          rangers?: boolean
+          token: string
+          updated_at?: string
+        }
+        Update: {
+          chelsea?: boolean
+          created_at?: string
+          platform?: string
+          rangers?: boolean
+          token?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       match_watch: {
         Row: {
           at_home: boolean
