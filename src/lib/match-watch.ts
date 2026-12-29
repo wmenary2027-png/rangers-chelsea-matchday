@@ -15,32 +15,77 @@ export interface Watched {
   homeScore: number;
   awayScore: number;
   clock?: string;
+  /** Red cards so far for each side, and the last player sent off. */
+  redHome?: number;
+  redAway?: number;
+  sentOff?: string;
+  /** True during the half-time break. */
+  halfTime?: boolean;
+  /** True once both teams have been named. */
+  lineUps?: boolean;
 }
 
+export type PushKind = "lineups" | "kickoff" | "goal" | "red" | "half" | "full";
+
 export interface Push {
+  kind: PushKind;
   title: string;
   body: string;
 }
 
 const line = (m: Watched) => `${m.homeName} ${m.homeScore}–${m.awayScore} ${m.awayName}`;
 
-/** Kick-off, each goal and full time, once each; nothing when the match has not moved on. */
-export function newsOf(before: Watched | undefined, after: Watched): Push | undefined {
-  if (!before || before.matchId !== after.matchId) return undefined;
+/** Line-ups, kick-off, each goal, each red card, half time and full time, once each and in order; nothing when the match has not moved on. */
+export function newsOf(before: Watched | undefined, after: Watched): Push[] {
+  if (!before || before.matchId !== after.matchId) return [];
+  const out: Push[] = [];
+  if (after.lineUps && !before.lineUps && after.state === "scheduled") {
+    out.push({ kind: "lineups", title: `Line-ups are in: ${after.homeName} v ${after.awayName}`, body: "Open to see the teams" });
+  }
   if (after.state === "finished") {
-    return before.state === "live" ? { title: `Full time: ${line(after)}`, body: after.competition } : undefined;
+    return before.state === "live" ? [...out, { kind: "full", title: `Full time: ${line(after)}`, body: after.competition }] : out;
   }
-  if (after.state !== "live") return undefined;
-  const wasHome = before.state === "live" ? before.homeScore : 0;
-  const wasAway = before.state === "live" ? before.awayScore : 0;
+  if (after.state !== "live") return out;
+  const wasLive = before.state === "live";
   const body = after.clock ? `${after.competition}, ${after.clock}` : after.competition;
-  if (after.homeScore > wasHome || after.awayScore > wasAway) {
-    const home = after.homeScore > wasHome;
-    const own = home === after.atHome;
-    return { title: `${own ? "Goal" : `${home ? after.homeName : after.awayName} score`}: ${line(after)}`, body };
+  if (before.state === "scheduled") out.push({ kind: "kickoff", title: `Kicked off: ${after.homeName} v ${after.awayName}`, body: after.competition });
+  for (const home of [true, false]) {
+    const was = wasLive ? (home ? before.homeScore : before.awayScore) : 0;
+    const now = home ? after.homeScore : after.awayScore;
+    if (now > was) {
+      const own = home === after.atHome;
+      out.push({ kind: "goal", title: `${own ? "Goal" : `${home ? after.homeName : after.awayName} score`}: ${line(after)}`, body });
+    }
   }
-  if (before.state === "scheduled") return { title: `Kicked off: ${after.homeName} v ${after.awayName}`, body: after.competition };
-  return undefined;
+  for (const home of [true, false]) {
+    const was = wasLive ? (home ? before.redHome : before.redAway) ?? 0 : 0;
+    const now = (home ? after.redHome : after.redAway) ?? 0;
+    if (now > was) {
+      out.push({ kind: "red", title: `Red card: ${after.sentOff ? `${after.sentOff}, ` : ""}${home ? after.homeName : after.awayName}`, body: after.clock ? `${line(after)}, ${after.clock}` : line(after) });
+    }
+  }
+  if (after.halfTime && wasLive && !before.halfTime) out.push({ kind: "half", title: `Half time: ${line(after)}`, body: after.competition });
+  return out;
+}
+
+/** True in the hour and a quarter before kick-off, when the teams are named. */
+export function beforeKickOff(kickOff: string, now: number): boolean {
+  const until = new Date(kickOff).getTime() - now;
+  return until > 0 && until <= 75 * 60_000;
+}
+
+/** Whether the feed's page for the match names both starting elevens yet. */
+export function teamsNamed(json: Json): boolean {
+  const rosters: Json[] = json?.["rosters"] ?? [];
+  return rosters.length >= 2 && rosters.every((t) => (t["roster"] ?? []).some((p: Json) => p["starter"]));
+}
+
+// What a copy of the app from before there was a choice was told about.
+const first: readonly PushKind[] = ["kickoff", "goal", "full"];
+
+/** Whether a phone asked for this kind of alert. */
+export function wants(phone: { kinds: readonly string[] | null }, kind: PushKind): boolean {
+  return (phone.kinds ?? first).includes(kind);
 }
 
 /** True from kick-off until three hours after it: the only time the score is asked for. */
@@ -98,9 +143,16 @@ export function liveLook(json: Json, match: Watched): Watched {
   if (!comp) return match;
   const side = (homeAway: string) => comp.competitors?.find((c: Json) => c["homeAway"] === homeAway);
   const state = stateOf(comp.status?.type);
+  const reds: Json[] = (comp.details ?? []).filter((d: Json) => d?.["redCard"]);
+  const homeId = String(side("home")?.team?.id ?? "");
+  const last = reds[reds.length - 1]?.["athletesInvolved"]?.[0]?.displayName;
   return {
     ...match,
     state,
+    redHome: reds.filter((d) => String(d["team"]?.id) === homeId).length,
+    redAway: reds.filter((d) => String(d["team"]?.id) !== homeId).length,
+    ...(last ? { sentOff: String(last) } : {}),
+    halfTime: state === "live" && /HALFTIME/.test(String(comp.status?.type?.name ?? "")),
     homeScore: scoreOf(side("home")),
     awayScore: scoreOf(side("away")),
     ...(state === "live" && comp.status?.type?.shortDetail ? { clock: String(comp.status.type.shortDetail) } : {}),

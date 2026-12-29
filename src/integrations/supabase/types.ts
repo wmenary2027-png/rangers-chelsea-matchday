@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           chelsea: boolean
           created_at: string
+          kinds: string[] | null
           muted: string[]
           platform: string
           rangers: boolean
@@ -28,6 +29,7 @@ export type Database = {
         Insert: {
           chelsea?: boolean
           created_at?: string
+          kinds?: string[] | null
           muted?: string[]
           platform: string
           rangers?: boolean
@@ -37,6 +39,7 @@ export type Database = {
         Update: {
           chelsea?: boolean
           created_at?: string
+          kinds?: string[] | null
           muted?: string[]
           platform?: string
           rangers?: boolean
@@ -52,12 +55,16 @@ export type Database = {
           away_score: number
           club: string
           competition: string
+          half_time: boolean
           home_name: string
           home_score: number
           kick_off: string | null
           league: string | null
+          line_ups: boolean
           looked_up_at: string
           match_id: string | null
+          red_away: number
+          red_home: number
           state: string
           updated_at: string
         }
@@ -68,12 +75,16 @@ export type Database = {
           away_score?: number
           club: string
           competition?: string
+          half_time?: boolean
           home_name?: string
           home_score?: number
           kick_off?: string | null
           league?: string | null
+          line_ups?: boolean
           looked_up_at?: string
           match_id?: string | null
+          red_away?: number
+          red_home?: number
           state?: string
           updated_at?: string
         }
@@ -83,12 +94,16 @@ export type Database = {
           away_score?: number
           club?: string
           competition?: string
+          half_time?: boolean
           home_name?: string
           home_score?: number
           kick_off?: string | null
           league?: string | null
+          line_ups?: boolean
           looked_up_at?: string
           match_id?: string | null
+          red_away?: number
+          red_home?: number
           state?: string
           updated_at?: string
         }

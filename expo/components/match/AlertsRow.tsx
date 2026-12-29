@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
@@ -40,11 +41,20 @@ export function AlertsRow({ club }: { club: Club }) {
     <View className="px-margin pt-inset">
       <Toggle
         label={`${club.name} match alerts`}
-        detail={blocked ? "Notifications are turned off for this app" : "An hour before kick-off, goals and full time"}
+        detail={blocked ? "Notifications are turned off for this app" : "Kick-off, goals, cards and full time"}
         value={wanted[club.key] && !blocked}
         onChange={(on) => void change(on)}
         disabled={blocked}
       />
+      {wanted[club.key] && !blocked ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/alerts")}
+          className="min-h-[44px] justify-center active:opacity-60"
+        >
+          <Text className="text-[17px] leading-[22px] text-primary">Choose which alerts you get</Text>
+        </Pressable>
+      ) : null}
       {blocked ? (
         <Pressable accessibilityRole="button" onPress={() => void openSettings()} className="min-h-[44px] justify-center active:opacity-60">
           <Text className="text-[17px] leading-[22px] text-primary">Turn on in Settings</Text>
@@ -54,7 +64,7 @@ export function AlertsRow({ club }: { club: Club }) {
         when={priming}
         symbol="bell.badge"
         title="Never miss kick-off"
-        body="You'll get a reminder an hour before each match, then the goals and the final score."
+        body="You'll get a reminder an hour before each match, then the goals and the final score. You choose which."
         onAnswer={(allowed) => {
           setPriming(false);
           if (!allowed) refused();

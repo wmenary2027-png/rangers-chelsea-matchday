@@ -105,6 +105,9 @@ export default function RootLayout() {
                     <Stack.Screen name="match/[club]/[id]" options={{ headerShown: true, title: "Match" }} />
                     <Stack.Screen name="player/[club]/[id]" options={{ headerShown: true, title: "Player" }} />
                     <Stack.Screen name="watch/[id]" options={{ headerShown: true, title: "Highlights" }} />
+                    <Stack.Screen name="alerts" options={{ headerShown: true, title: "Alerts" }} />
+                    <Stack.Screen name="team/[id]" options={{ headerShown: true, title: "Team" }} />
+                    <Stack.Screen name="transfers/[club]" options={{ headerShown: true, title: "Transfers" }} />
                   </Stack>
                   </LovableApiGate>
                 </ExpandHost>

@@ -10,7 +10,7 @@ import { Crest } from "./Crest";
 import { OutcomeMark } from "./OutcomeMark";
 
 /** A line of the fixture card: the date, who and where, then the kick-off time or the score. */
-export function MatchRow({ match, club }: { match: Match; club: ClubKey }) {
+export function MatchRow({ match, club, onPress }: { match: Match; club?: ClubKey; onPress?: () => void }) {
   const { own, opponent } = sides(match);
   const result = outcome(match);
   const where = match.atHome ? "Home" : "Away";
@@ -23,7 +23,8 @@ export function MatchRow({ match, club }: { match: Match; club: ClubKey }) {
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.push(`/match/${club}/${match.id}`)}
+      onPress={onPress ?? (club ? () => router.push(`/match/${club}/${match.id}`) : undefined)}
+      disabled={!onPress && !club}
       accessibilityLabel={`${dayNumber(match.date)} ${monthShort(match.date)}, ${where} against ${opponent.name}, ${
         match.competition
       }, ${result ? `${own.score} to ${opponent.score}` : match.state === "postponed" ? "postponed" : `kick-off ${trailing}`}`}

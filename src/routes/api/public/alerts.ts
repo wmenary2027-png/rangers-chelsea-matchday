@@ -29,6 +29,7 @@ export const Route = createFileRoute("/api/public/alerts")({
             chelsea: input.chelsea,
             // A copy of the app that sends no list leaves the saved one as it is.
             ...(input.muted ? { muted: input.muted } : {}),
+            ...(input.kinds ? { kinds: input.kinds } : {}),
             updated_at: new Date().toISOString(),
           });
           if (error) throw error;

@@ -10,3 +10,5 @@
 - [ ] Closed-app alerts on iPhone: waits on GoogleService-Info.plist and an Apple push key from the user
 - [ ] A code review reported one serious finding twice but its report was lost both times; run it again and fix what it names
 - [ ] Mute a match: confirm on a real Android phone that a muted match stays silent with the app closed
+- [ ] Watch a real match day to confirm: live table moving with scores, red card, half time and line-up alerts
+- [ ] Watch live in the preview needs the server published once (phones read the TV listing themselves)

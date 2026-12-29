@@ -15,6 +15,10 @@ export interface FollowClubsInput {
    * @maxItems 30
    */
   muted?: string[];
+  /**
+   * @maxItems 6
+   */
+  kinds?: ("lineups" | "kickoff" | "goal" | "red" | "half" | "full")[];
 }
 export interface FollowClubsOutput {
   following: boolean;
@@ -39,4 +43,11 @@ export interface GetClubNewsOutput {
 }
 export function getClubNews(input: GetClubNewsInput): Promise<GetClubNewsOutput> {
   return api.get<GetClubNewsOutput>(`/api/public/news` + "?input=" + encodeURIComponent(JSON.stringify(input)));
+}
+
+export interface GetTvPageOutput {
+  html: string;
+}
+export function getTvPage(): Promise<GetTvPageOutput> {
+  return api.get<GetTvPageOutput>(`/api/public/tv`);
 }

@@ -1,18 +1,23 @@
 import { Image } from "expo-image";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, Share, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MatchHero } from "@/components/match/MatchHero";
-import { SegmentedControl, Toggle } from "@/components/native";
+import { HeaderActions, SegmentedControl, Toggle } from "@/components/native";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
-import { type ClubKey, clubs, fetchMatchDetail, type LinePlayer, type LineUp, type Match, type MatchDetail, type Moment } from "@/lib/football";
+import { useToast } from "@/components/ui/Toast";
+import { shortDate } from "@/lib/dates";
+import { type ClubKey, clubs, fetchMatchDetail, type LinePlayer, type LineUp, type Match, type MatchDetail, type Meeting, type Moment, record, sides } from "@/lib/football";
 import { readable } from "@/lib/layout";
+import { shareText } from "@/lib/share";
 import { useClubData } from "@/lib/store";
+import { broadcasters, channelsFor, clubChannels } from "@/lib/tv";
+import { useTv } from "@/lib/useCached";
 import { setMuted, useAlertsWanted, useMuted } from "@/lib/useAlerts";
 import { openHighlights, useHighlight } from "@/lib/useHighlight";
 import { symbolProps } from "@/lib/symbols";
@@ -118,6 +123,90 @@ function LineUps({ lineUps, match, own }: { lineUps: { home: LineUp; away: LineU
   );
 }
 
+/** A place to go: a broadcaster, or another team. */
+function LinkRow({ title, detail, onPress, label }: { title: string; detail?: string; onPress?: () => void; label?: string }) {
+  const c = useThemeColors();
+  return (
+    <Pressable
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={label ?? [title, detail].filter(Boolean).join(", ")}
+      disabled={!onPress}
+      onPress={onPress}
+      className="min-h-[56px] flex-row items-center gap-item px-margin py-stack active:bg-secondary"
+    >
+      <View className="flex-1">
+        <Text className="text-[17px] leading-[22px]">{title}</Text>
+        {detail ? <Text className="text-[13px] leading-[18px] text-muted-foreground">{detail}</Text> : null}
+      </View>
+      {onPress ? <SymbolView {...symbolProps("chevron.right")} size={18} tintColor={c.mutedForeground} /> : null}
+    </Pressable>
+  );
+}
+
+/** Where the match is shown: the UK channels carrying it, then the club's own service. Official broadcasters only. */
+function WatchLive({ match, club }: { match: Match; club: ClubKey }) {
+  const tv = useTv();
+  const shown = broadcasters(channelsFor(match, tv.value ?? []));
+  const own = clubChannels[club];
+  return (
+    <>
+      <Heading>Watch live</Heading>
+      {!tv.value && tv.loading ? (
+        <View className="px-margin">
+          <View className="h-[40px] rounded-control bg-muted" />
+        </View>
+      ) : null}
+      {shown.map((b) => (
+        <LinkRow key={b.name} title={b.name} detail={b.channels.join(", ")} onPress={b.url ? () => open(b.url as string) : undefined} />
+      ))}
+      {tv.value && shown.length === 0 ? (
+        <Text className="px-margin pb-stack text-[17px] leading-[22px] text-muted-foreground">
+          No UK television channel is listed for this match yet.
+        </Text>
+      ) : null}
+      {!tv.value && tv.failed ? (
+        <Text className="px-margin pb-stack text-[17px] leading-[22px] text-muted-foreground">Couldn't check the television listing.</Text>
+      ) : null}
+      <LinkRow title={own.name} detail="The club's own live coverage and commentary" onPress={() => open(own.url)} />
+      <Text className="px-margin pt-stack text-[13px] leading-[18px] text-muted-foreground">
+        UK broadcasters, which may need a subscription. Each opens on its own site.
+      </Text>
+    </>
+  );
+}
+
+function Meetings({ meetings, club }: { meetings: Meeting[]; club: ClubKey }) {
+  const { won, drawn, lost } = record(meetings, clubs[club].teamId);
+  return (
+    <>
+      <Heading>Last meetings</Heading>
+      <Text className="px-margin pb-stack text-[15px] leading-[20px] text-muted-foreground">
+        {clubs[club].name} won {won}, drew {drawn}, lost {lost} of the last {meetings.length}
+      </Text>
+      {meetings.map((m) => (
+        <View
+          key={m.id}
+          accessible
+          accessibilityLabel={`${shortDate(m.date)} ${new Date(m.date).getFullYear()}, ${m.home.name} ${m.home.score ?? 0}, ${m.away.name} ${m.away.score ?? 0}`}
+          className="min-h-[52px] flex-row items-center gap-item px-margin"
+        >
+          <View className="flex-1">
+            <Text numberOfLines={1} className="text-[17px] leading-[22px]">
+              {m.home.name} v {m.away.name}
+            </Text>
+            <Text className="text-[13px] leading-[18px] text-muted-foreground">
+              {shortDate(m.date)} {new Date(m.date).getFullYear()}
+            </Text>
+          </View>
+          <Text style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 26, fontVariant: ["tabular-nums"] }}>
+            {m.home.score ?? 0}–{m.away.score ?? 0}
+          </Text>
+        </View>
+      ))}
+    </>
+  );
+}
+
 export default function MatchScreen() {
   const insets = useSafeAreaInsets();
   const c = useThemeColors();
@@ -130,6 +219,7 @@ export default function MatchScreen() {
   const highlight = useHighlight(match);
   const alertsOn = useAlertsWanted()[clubKey];
   const muted = useMuted();
+  const toast = useToast();
   const [detail, setDetail] = useState<MatchDetail>();
   const [failed, setFailed] = useState(false);
   const matchId = match?.id;
@@ -171,8 +261,16 @@ export default function MatchScreen() {
   }
 
   const played = match.state === "finished" || match.state === "live";
+  const { opponent } = sides(match);
+  const share = () => {
+    Share.share({ message: shareText(match, detail?.moments) }).catch(() =>
+      toast.show({ message: "Sharing isn't available here", symbol: "square.and.arrow.up" }),
+    );
+  };
 
   return (
+    <>
+    <HeaderActions actions={[{ label: "Share", icon: "square.and.arrow.up", onPress: share }]} />
     <ScrollView
       className="flex-1 bg-background"
       contentInsetAdjustmentBehavior="automatic"
@@ -195,6 +293,7 @@ export default function MatchScreen() {
             />
           </View>
         ) : null}
+        {match.state === "scheduled" || match.state === "live" ? <WatchLive match={match} club={clubKey} /> : null}
         <Heading>Highlights</Heading>
         {detail?.clips.map((clip) => (
           <Pressable
@@ -270,6 +369,18 @@ export default function MatchScreen() {
           </>
         ) : null}
 
+        {detail && detail.meetings.length > 0 ? <Meetings meetings={detail.meetings} club={clubKey} /> : null}
+
+        {opponent.id ? (
+          <>
+            <Heading>{opponent.name}</Heading>
+            <LinkRow
+              title={`${opponent.name}'s fixtures, results and squad`}
+              onPress={() => router.push(`/team/${opponent.id}`)}
+            />
+          </>
+        ) : null}
+
         {detail && played && detail.facts.length > 0 ? (
           <>
             <Heading>Match figures</Heading>
@@ -306,5 +417,6 @@ export default function MatchScreen() {
         ) : null}
       </View>
     </ScrollView>
+    </>
   );
 }

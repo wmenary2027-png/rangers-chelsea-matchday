@@ -57,6 +57,18 @@ export interface Match {
   away: Side;
   /** True when the followed club is the home side. */
   atHome: boolean;
+  /** True during the half-time break. */
+  half?: boolean;
+  /** Red cards so far for each side, with the last player sent off; known only while the match is followed live. */
+  reds?: { home: number; away: number; last?: string };
+}
+
+/** An earlier match between the same two clubs. */
+export interface Meeting {
+  id: string;
+  date: string;
+  home: Side;
+  away: Side;
 }
 
 export interface TableRow {
@@ -141,6 +153,8 @@ export interface MatchDetail {
   /** True when the feed kept no possession or shot counts for the match, so only the cards can be shown. */
   factsMissing: boolean;
   attendance?: number;
+  /** The clubs' last few meetings, newest first. */
+  meetings: Meeting[];
 }
 
 export interface ClubData {
@@ -404,7 +418,83 @@ export function parseMatchDetail(json: Json, homeId: string): MatchDetail {
     facts,
     factsMissing: played && !recorded,
     attendance: json?.gameInfo?.attendance || undefined,
+    meetings: parseMeetings(json),
   };
+}
+
+/** The two clubs' last few finished meetings, newest first, as the feed lists them beside a match. */
+export function parseMeetings(json: Json): Meeting[] {
+  const series = (json?.seasonseries ?? []).find((s: Json) => s?.type === "head-to-head") ?? json?.seasonseries?.[0];
+  const out: Meeting[] = [];
+  for (const e of series?.events ?? []) {
+    const home = e?.competitors?.find((c: Json) => c.homeAway === "home");
+    const away = e?.competitors?.find((c: Json) => c.homeAway === "away");
+    if (!home || !away || (e.statusType?.state ?? e.status) !== "post") continue;
+    const side = (c: Json): Side => ({ ...parseSide(c), name: c.team?.displayName ?? c.team?.shortDisplayName ?? "" });
+    out.push({ id: String(e.id), date: e.date, home: side(home), away: side(away) });
+  }
+  return out.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+}
+
+/** Wins, draws and defeats for one club over a list of meetings. */
+export function record(meetings: Meeting[], teamId: string): { won: number; drawn: number; lost: number } {
+  const tally = { won: 0, drawn: 0, lost: 0 };
+  for (const m of meetings) {
+    const own = m.home.id === teamId ? m.home.score : m.away.score;
+    const other = m.home.id === teamId ? m.away.score : m.home.score;
+    if (own === undefined || other === undefined) continue;
+    if (own > other) tally.won += 1;
+    else if (own < other) tally.lost += 1;
+    else tally.drawn += 1;
+  }
+  return tally;
+}
+
+/** The league's matches as its scoreboard lists them: no followed club, so nobody is "at home". */
+export function parseBoard(json: Json): Match[] {
+  const name = json?.leagues?.[0]?.name ?? "";
+  return parseSchedule(json, "").map((m) => ({ ...m, competition: m.competition || name }));
+}
+
+/**
+ * The table as it stands while league matches are on: each live score counted as if it were the result.
+ * `before` is the table as it was when nothing was being played. A team whose games-played count has already
+ * gone up since then is being counted by the feed itself, and is left alone.
+ */
+export function liveTable(table: TableRow[], before: TableRow[] | undefined, board: Match[]): { rows: TableRow[]; live: boolean } {
+  const rows = new Map(table.map((r) => [r.teamId, { ...r }]));
+  const was = new Map((before ?? []).map((r) => [r.teamId, r.played]));
+  let live = false;
+  for (const m of board) {
+    if (m.state !== "live") continue;
+    const sides = [
+      { row: rows.get(m.home.id), own: m.home.score ?? 0, other: m.away.score ?? 0 },
+      { row: rows.get(m.away.id), own: m.away.score ?? 0, other: m.home.score ?? 0 },
+    ];
+    for (const { row, own, other } of sides) {
+      if (!row) continue;
+      live = true;
+      const base = was.get(row.teamId);
+      if (base !== undefined && row.played > base) continue;
+      row.played += 1;
+      row.goalsFor += own;
+      row.goalsAgainst += other;
+      if (own > other) {
+        row.won += 1;
+        row.points += 3;
+      } else if (own === other) {
+        row.drawn += 1;
+        row.points += 1;
+      } else row.lost += 1;
+      const gd = row.goalsFor - row.goalsAgainst;
+      row.goalDifference = gd > 0 ? `+${gd}` : String(gd);
+    }
+  }
+  if (!live) return { rows: table, live };
+  const sorted = [...rows.values()].sort(
+    (a, b) => b.points - a.points || Number(b.goalDifference) - Number(a.goalDifference) || b.goalsFor - a.goalsFor || a.rank - b.rank,
+  );
+  return { rows: sorted.map((r, i) => ({ ...r, rank: i + 1 })), live };
 }
 
 /** Sorts every match the feed returned into what is coming, what is on now and what is done. */
@@ -435,12 +525,21 @@ export function parseLiveMatch(json: Json, match: Match): Match {
     const n = c?.score === undefined || c?.score === null || c?.score === "" ? NaN : Number(c.score);
     return { ...before, score: Number.isFinite(n) ? n : before.score };
   };
+  const sentOff: Json[] = (comp.details ?? []).filter((d: Json) => d?.redCard);
+  const homeId = String(comp.competitors?.find((x: Json) => x.homeAway === "home")?.team?.id ?? match.home.id);
+  const reds = {
+    home: sentOff.filter((d) => String(d.team?.id) === homeId).length,
+    away: sentOff.filter((d) => String(d.team?.id) !== homeId).length,
+    last: sentOff[sentOff.length - 1]?.athletesInvolved?.[0]?.displayName as string | undefined,
+  };
   return {
     ...match,
     state,
     clock: state === "live" ? comp.status?.type?.shortDetail ?? comp.status?.displayClock : undefined,
     home: score("home", match.home),
     away: score("away", match.away),
+    half: state === "live" && /HALFTIME/.test(String(comp.status?.type?.name ?? "")),
+    reds,
   };
 }
 
@@ -507,6 +606,54 @@ export async function fetchClubData(club: Club): Promise<ClubData> {
     Date.now(),
     parseSquad(roster),
   );
+}
+
+/** The league's matches on its current match day, as its scoreboard lists them. */
+export async function fetchBoard(league: string): Promise<Match[]> {
+  return parseBoard(await getJson(`${API}/site/v2/sports/soccer/${league}/scoreboard`));
+}
+
+export interface Team {
+  id: string;
+  name: string;
+  crest?: string;
+  league: string;
+  leagueName: string;
+  data: ClubData;
+}
+
+/** The league a club plays in, from its own matches: the competition that is not a cup and that it plays most. */
+export function homeLeague(json: Json): { slug: string; name: string } | undefined {
+  const counts = new Map<string, { slug: string; name: string; n: number }>();
+  for (const e of json?.events ?? []) {
+    const l = e?.league;
+    if (!l?.slug || l.isTournament) continue;
+    const seen = counts.get(l.slug) ?? { slug: l.slug, name: l.abbreviation ?? l.name ?? "", n: 0 };
+    seen.n += 1;
+    counts.set(l.slug, seen);
+  }
+  const best = [...counts.values()].sort((a, b) => b.n - a.n)[0];
+  return best ? { slug: best.slug, name: best.name } : undefined;
+}
+
+/** Any club's fixtures, results, squad and league table, for looking at an opponent. */
+export async function fetchTeam(teamId: string): Promise<Team> {
+  const schedule = `${API}/site/v2/sports/soccer/all/teams/${teamId}/schedule`;
+  const [played, coming] = await Promise.all([getJson(schedule), getJson(`${schedule}?fixture=true`).catch((): Json => ({}))]);
+  const info = played?.team ?? coming?.team ?? {};
+  const league = homeLeague({ events: [...(played?.events ?? []), ...(coming?.events ?? [])] });
+  const [standings, roster] = await Promise.all([
+    league ? getJson(`${API}/v2/sports/soccer/${league.slug}/standings`).catch(() => ({})) : {},
+    league ? getJson(`${API}/site/v2/sports/soccer/${league.slug}/teams/${teamId}/roster`).catch(() => ({})) : {},
+  ]);
+  return {
+    id: teamId,
+    name: info.displayName ?? info.name ?? "Team",
+    crest: info.logo ?? info.logos?.[0]?.href,
+    league: league?.slug ?? "",
+    leagueName: league?.name ?? "",
+    data: arrange([...parseSchedule(played, teamId), ...parseSchedule(coming, teamId)], parseTable(standings, teamId), Date.now(), parseSquad(roster)),
+  };
 }
 
 export async function fetchLiveMatch(match: Match, club: Club): Promise<Match> {

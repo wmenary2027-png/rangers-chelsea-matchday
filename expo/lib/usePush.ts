@@ -6,7 +6,7 @@ import { Platform } from "react-native";
 import { followClubs } from "./api.gen";
 import { isBackendAvailable } from "./lovable-api";
 import { useNotificationPermission } from "./os/notifications";
-import { useAlertsWanted, useMuted } from "./useAlerts";
+import { useAlertKinds, useAlertsWanted, useMuted } from "./useAlerts";
 
 const KEY = "push:v1";
 
@@ -15,6 +15,7 @@ interface Filed {
   rangers: boolean;
   chelsea: boolean;
   muted?: string;
+  kinds?: string;
 }
 
 let active = false;
@@ -31,6 +32,10 @@ export function usePush() {
   // The server leaves muted matches out of what it sends this phone.
   const muted = useMuted();
   const mutedKey = muted.join(",");
+  // The reminder an hour before is this phone's own; the rest are the server's to send.
+  const kinds = useAlertKinds();
+  const pushKinds = (["lineups", "kickoff", "goal", "red", "half", "full"] as const).filter((k) => kinds[k]);
+  const kindsKey = pushKinds.join(",");
   const { allowed } = useNotificationPermission();
   const [renewed, setRenewed] = useState(0);
 
@@ -50,13 +55,13 @@ export function usePush() {
       if (!rangers && !chelsea && !filed) return;
       const token = String((await Notifications.getDevicePushTokenAsync()).data);
       if (cancelled) return;
-      if (!filed || filed.token !== token || filed.rangers !== rangers || filed.chelsea !== chelsea || (filed.muted ?? "") !== mutedKey) {
+      if (!filed || filed.token !== token || filed.rangers !== rangers || filed.chelsea !== chelsea || (filed.muted ?? "") !== mutedKey || filed.kinds !== kindsKey) {
         // An address the phone has replaced is taken off the server's list.
         if (filed && filed.token !== token) {
           await followClubs({ token: filed.token, platform: "android", rangers: false, chelsea: false }).catch(() => {});
         }
-        await followClubs({ token, platform: "android", rangers, chelsea, muted: mutedKey ? mutedKey.split(",") : [] });
-        if (rangers || chelsea) await AsyncStorage.setItem(KEY, JSON.stringify({ token, rangers, chelsea, muted: mutedKey } satisfies Filed));
+        await followClubs({ token, platform: "android", rangers, chelsea, muted: mutedKey ? mutedKey.split(",") : [], kinds: pushKinds });
+        if (rangers || chelsea) await AsyncStorage.setItem(KEY, JSON.stringify({ token, rangers, chelsea, muted: mutedKey, kinds: kindsKey } satisfies Filed));
         else await AsyncStorage.removeItem(KEY);
       }
       if (!cancelled) active = rangers || chelsea;
@@ -68,5 +73,6 @@ export function usePush() {
     return () => {
       cancelled = true;
     };
-  }, [rangers, chelsea, mutedKey, allowed, renewed]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rangers, chelsea, mutedKey, kindsKey, allowed, renewed]);
 }

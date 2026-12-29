@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
 
-import { withMuted } from "./alerts";
+import { type AlertKind, allKinds, withMuted } from "./alerts";
 import type { ClubKey } from "./football";
 import { defineNotifications } from "./os/notifications";
 
@@ -70,5 +70,35 @@ export function useMuted(): string[] {
     },
     () => muted,
     () => muted,
+  );
+}
+
+const KINDS_KEY = "alerts:kinds:v1";
+let kinds: Record<AlertKind, boolean> = allKinds;
+const kindListeners = new Set<() => void>();
+
+AsyncStorage.getItem(KINDS_KEY)
+  .then((saved) => {
+    if (!saved) return;
+    kinds = { ...allKinds, ...(JSON.parse(saved) as Partial<Record<AlertKind, boolean>>) };
+    kindListeners.forEach((l) => l());
+  })
+  .catch(() => {});
+
+export function setAlertKind(kind: AlertKind, on: boolean) {
+  kinds = { ...kinds, [kind]: on };
+  kindListeners.forEach((l) => l());
+  AsyncStorage.setItem(KINDS_KEY, JSON.stringify(kinds)).catch(() => {});
+}
+
+/** Which kinds of alert the person wants: the reminder, the line-ups, kick-off, goals, red cards, half time, full time. */
+export function useAlertKinds(): Record<AlertKind, boolean> {
+  return useSyncExternalStore(
+    (l) => {
+      kindListeners.add(l);
+      return () => kindListeners.delete(l);
+    },
+    () => kinds,
+    () => kinds,
   );
 }
