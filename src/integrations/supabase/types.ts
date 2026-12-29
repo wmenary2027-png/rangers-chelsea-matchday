@@ -14,7 +14,55 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      match_watch: {
+        Row: {
+          at_home: boolean
+          away_name: string
+          away_score: number
+          club: string
+          competition: string
+          home_name: string
+          home_score: number
+          kick_off: string | null
+          league: string | null
+          looked_up_at: string
+          match_id: string | null
+          state: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          at_home?: boolean
+          away_name?: string
+          away_score?: number
+          club: string
+          competition?: string
+          home_name?: string
+          home_score?: number
+          kick_off?: string | null
+          league?: string | null
+          looked_up_at?: string
+          match_id?: string | null
+          state?: string
+          updated_at?: string
+        }
+        Update: {
+          at_home?: boolean
+          away_name?: string
+          away_score?: number
+          club?: string
+          competition?: string
+          home_name?: string
+          home_score?: number
+          kick_off?: string | null
+          league?: string | null
+          looked_up_at?: string
+          match_id?: string | null
+          state?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
