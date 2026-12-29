@@ -7,7 +7,8 @@ import { Pressable, Text as RNText, View } from "react-native";
 import { ClubScreen, SectionTitle } from "@/components/match/ClubScreen";
 import { Text } from "@/components/ui/Text";
 import { useClub } from "@/lib/club";
-import type { Classic } from "@/lib/classics";
+import { ClassicRow } from "@/components/club/ClassicRow";
+import { type Classic, classicHours, classics, featured } from "@/lib/classics";
 import type { ClubKey } from "@/lib/football";
 import { thumbnailUrl } from "@/lib/highlights";
 import { histories } from "@/lib/history";
@@ -17,7 +18,7 @@ import { symbolProps } from "@/lib/symbols";
 import { useClassics, usePortraits } from "@/lib/useHistoryExtras";
 import { useHonours } from "@/lib/useHonours";
 import { wikiImageHeaders } from "@/lib/wikipedia";
-import { cover, fonts } from "@/lib/theme";
+import { cover, fonts, useThemeColors } from "@/lib/theme";
 
 type Line =
   | { kind: "title"; id: string; text: string }
@@ -25,6 +26,7 @@ type Line =
   | { kind: "moment"; id: string; year: string; text: string }
   | { kind: "note"; id: string; text: string }
   | { kind: "classic"; id: string; classic: Classic }
+  | { kind: "all"; id: string; club: ClubKey; count: number; hours: number }
   | { kind: "scorer"; id: string; rank: number; scorer: Scorer; photo?: string }
   | { kind: "manager"; id: string; manager: Manager; photo?: string };
 
@@ -39,7 +41,8 @@ function lines(club: ClubKey, honours: Honour[], videos: Classic[], photos: Reco
     ...honours.map((x): Line => ({ kind: "honour", id: `h-${x.name}`, ...x })),
     { kind: "note", id: "n-honours", text: checked },
     { kind: "title", id: "t-classics", text: "Classic moments" },
-    ...videos.map((classic): Line => ({ kind: "classic", id: classic.id, classic })),
+    ...videos.filter((v) => featured[club].includes(v.id)).map((classic): Line => ({ kind: "classic", id: classic.id, classic })),
+    { kind: "all", id: "all-classics", club, count: videos.length, hours: classicHours(classics[club]) },
     { kind: "title", id: "t-scorers", text: "All-time top goalscorers" },
     ...topScorers[club].map((scorer, i): Line => ({ kind: "scorer", id: `s-${scorer.title}`, rank: i + 1, scorer, photo: photos[scorer.title] })),
     { kind: "note", id: "n-scorers", text: "Goals in competitive matches." },
@@ -76,26 +79,21 @@ function Portrait({ name, photo, size }: { name: string; photo?: string; size: n
   );
 }
 
-function ClassicRow({ classic }: { classic: Classic }) {
+function AllClassics({ club, count, hours }: { club: ClubKey; count: number; hours: number }) {
+  const c = useThemeColors();
+  const detail = `Whole matches, season reviews and goals. About ${hours} hours`;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${classic.year}, ${classic.title}. Plays the video`}
-      onPress={() => router.push({ pathname: "/watch/[id]", params: { id: classic.video, title: classic.year } })}
-      className="min-h-[84px] flex-row items-center gap-item px-margin py-stack active:bg-secondary"
+      accessibilityLabel={`All ${count} classic videos. ${detail}`}
+      onPress={() => router.push(`/classics/${club}`)}
+      className="min-h-[56px] flex-row items-center gap-item px-margin py-stack active:opacity-60"
     >
-      <View className="h-[68px] w-[120px] items-center justify-center overflow-hidden rounded-control bg-muted">
-        <Image source={{ uri: thumbnailUrl(classic.video) }} style={{ width: 120, height: 68 }} contentFit="cover" transition={200} />
-        <View style={{ backgroundColor: cover.scrim }} className="absolute h-[28px] w-[28px] items-center justify-center rounded-full">
-          <SymbolView {...symbolProps("play.fill")} size={16} tintColor={cover.ink} />
-        </View>
-      </View>
       <View className="flex-1">
-        <Text numberOfLines={3} className="text-[17px] font-semibold leading-[22px]">
-          {classic.title}
-        </Text>
-        <Text className="text-[13px] leading-[18px] text-muted-foreground">{classic.year}</Text>
+        <Text className="text-[17px] font-semibold leading-[22px] text-primary">All {count} classic videos</Text>
+        <Text className="text-[13px] leading-[18px] text-muted-foreground">{detail}</Text>
       </View>
+      <SymbolView {...symbolProps("chevron.right")} size={18} tintColor={c.mutedForeground} />
     </Pressable>
   );
 }
@@ -106,6 +104,7 @@ function Row({ line }: { line: Line }) {
     return <Text className="px-margin pt-stack text-[13px] leading-[18px] text-muted-foreground">{line.text}</Text>;
   }
   if (line.kind === "classic") return <ClassicRow classic={line.classic} />;
+  if (line.kind === "all") return <AllClassics club={line.club} count={line.count} hours={line.hours} />;
   if (line.kind === "scorer") {
     const { scorer } = line;
     return (

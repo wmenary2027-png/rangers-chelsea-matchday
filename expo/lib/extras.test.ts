@@ -1,3 +1,5 @@
+import { classicFloor, classicHours, classics, featured } from "./classics";
+import { pickClassic } from "./highlights";
 import { expect, test } from "bun:test";
 
 import { homeLeague, liveTable, type Match, parseMeetings, record, type TableRow } from "./football";
@@ -137,4 +139,22 @@ test("a player on the injuries list is never called available on his own page", 
   expect(fitnessWords("Nicolas Raskin", false, list)).toBe("Available");
   expect(fitnessWords("Nicolas Raskin", false, undefined)).toBe("Checking");
   expect(fitnessWords("Nicolas Raskin", true, [])).toBe("Injured");
+});
+
+test("classic moments hold hours of viewing for each club, each video listed once", () => {
+  for (const club of ["rangers", "chelsea"] as const) {
+    const list = classics[club];
+    expect(classicHours(list)).toBeGreaterThanOrEqual(30);
+    expect(list.length).toBeGreaterThanOrEqual(80);
+    expect(new Set(list.map((c) => c.id)).size).toBe(list.length);
+    expect(new Set(list.map((c) => c.video)).size).toBe(list.length);
+    expect(featured[club].every((id) => list.some((c) => c.id === id))).toBe(true);
+  }
+});
+
+test("a whole match is never swapped for a short clip when YouTube is asked again", () => {
+  const match = classics.rangers.find((c) => c.id === "r-fm-1972")!;
+  const clip = { id: "a", title: "Rangers v Dynamo Moscow 1972", channel: "x", seconds: 120 };
+  const full = { id: "b", title: "Rangers v Dynamo Moscow 1972 full game", channel: "x", seconds: 95 * 60 };
+  expect(pickClassic([clip, full], match.must, classicFloor(match))?.id).toBe("b");
 });

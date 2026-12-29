@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 
-import { type Classic, classics } from "./classics";
+import { type Classic, classicFloor, classics } from "./classics";
 import type { ClubKey } from "./football";
 import { pickClassic, searchVideos } from "./highlights";
 import { managers, parsePortraits, portraitsUrl, topScorers } from "./people";
@@ -54,7 +54,7 @@ export function usePortraits(club: ClubKey): Record<string, string> {
   return portraits?.found ?? {};
 }
 
-const CLASSICS = "classics:v1";
+const CLASSICS = "classics:v2";
 const CLASSICS_MS = 30 * 24 * 60 * 60_000;
 
 let found: Record<string, { video: string; at: number }> | undefined;
@@ -74,7 +74,7 @@ async function lookForClassics(list: Classic[]) {
     for (const c of list) {
       if (known[c.id] && Date.now() - known[c.id].at < CLASSICS_MS) continue;
       // A browser is refused by YouTube: the first refusal ends the round, and the videos written down stay.
-      const video = pickClassic(await searchVideos(c.query), c.must);
+      const video = pickClassic(await searchVideos(c.query), c.must, classicFloor(c));
       known[c.id] = { video: video?.id ?? c.video, at: Date.now() };
       found = { ...known };
       classicListeners.forEach((l) => l());

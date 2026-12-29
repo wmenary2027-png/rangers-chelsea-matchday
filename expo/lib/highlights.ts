@@ -155,10 +155,11 @@ const notFootage = /reaction|reacts|watchalong|efootball|ea fc|fifa \d|fc ?2\d|p
  * The video of a moment from the past: the first on YouTube's list whose title has every word asked for
  * (each entry of `must` is a set of alternatives), that is not a short.
  */
-export function pickClassic(videos: Video[], must: string[][]): Video | undefined {
+export function pickClassic(videos: Video[], must: string[][], atLeast = 0): Video | undefined {
   return videos.find((video) => {
     const title = plain(video.title);
     if (notFootage.test(title)) return false;
+    if ((video.seconds ?? 0) < atLeast) return false;
     if (video.seconds !== undefined && (video.seconds < 20 || video.seconds > 4 * 60 * 60)) return false;
     return must.every((any) => any.some((word) => title.includes(plain(word))));
   });
