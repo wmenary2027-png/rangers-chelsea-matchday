@@ -11,6 +11,10 @@ export interface FollowClubsInput {
   platform: "android" | "ios";
   rangers: boolean;
   chelsea: boolean;
+  /**
+   * @maxItems 30
+   */
+  muted?: string[];
 }
 export interface FollowClubsOutput {
   following: boolean;

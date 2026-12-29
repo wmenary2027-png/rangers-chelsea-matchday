@@ -19,10 +19,10 @@ function clock(date: Date): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
-/** One reminder an hour before each of the club's next matches that has a date. The phone keeps a limited number waiting. */
-export function reminderPlan(fixtures: Match[], club: ClubKey, now: number, limit = 10): Reminder[] {
+/** One reminder an hour before each of the club's next matches that has a date and is not muted. The phone keeps a limited number waiting. */
+export function reminderPlan(fixtures: Match[], club: ClubKey, now: number, limit = 10, muted: readonly string[] = []): Reminder[] {
   return fixtures
-    .filter((m) => m.state === "scheduled" && new Date(m.date).getTime() - HOUR > now)
+    .filter((m) => m.state === "scheduled" && new Date(m.date).getTime() - HOUR > now && !muted.includes(m.id))
     .slice(0, limit)
     .map((m) => {
       const kickOff = new Date(m.date);
@@ -68,4 +68,15 @@ export function matchNews(before: Match | undefined, after: Match, club: ClubKey
     return { ...base, id: `${after.id}-ko`, title: `Kicked off: ${after.home.name} v ${after.away.name}`, body: after.competition };
   }
   return undefined;
+}
+
+/** A muted match says nothing: no reminder, kick-off, goal or full time. For watching on a stream that runs behind. */
+export function audible(alert: Alert, muted: readonly string[]): boolean {
+  return !muted.includes(alert.matchId);
+}
+
+/** The muted list after switching one match on or off; only the latest few are kept, as old matches no longer matter. */
+export function withMuted(muted: readonly string[], matchId: string, on: boolean, keep = 30): string[] {
+  const rest = muted.filter((id) => id !== matchId);
+  return (on ? [...rest, matchId] : rest).slice(-keep);
 }

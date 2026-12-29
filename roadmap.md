@@ -9,3 +9,4 @@
 - [ ] Closed-app alerts on Android: built; confirm on a real phone with a fresh install (first chance: 30 Dec 2026 matches)
 - [ ] Closed-app alerts on iPhone: waits on GoogleService-Info.plist and an Apple push key from the user
 - [ ] A code review reported one serious finding twice but its report was lost both times; run it again and fix what it names
+- [ ] Mute a match: confirm on a real Android phone that a muted match stays silent with the app closed

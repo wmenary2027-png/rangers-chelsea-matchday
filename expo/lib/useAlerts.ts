@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
 
+import { withMuted } from "./alerts";
 import type { ClubKey } from "./football";
 import { defineNotifications } from "./os/notifications";
 
@@ -39,5 +40,35 @@ export function useAlertsWanted(): Wanted {
     },
     () => wanted,
     () => wanted,
+  );
+}
+
+const MUTED_KEY = "alerts:muted:v1";
+let muted: string[] = [];
+const mutedListeners = new Set<() => void>();
+
+AsyncStorage.getItem(MUTED_KEY)
+  .then((saved) => {
+    if (!saved) return;
+    muted = JSON.parse(saved) as string[];
+    mutedListeners.forEach((l) => l());
+  })
+  .catch(() => {});
+
+export function setMuted(matchId: string, on: boolean) {
+  muted = withMuted(muted, matchId, on);
+  mutedListeners.forEach((l) => l());
+  AsyncStorage.setItem(MUTED_KEY, JSON.stringify(muted)).catch(() => {});
+}
+
+/** The matches the person asked to hear nothing about, say because they watch them on a stream that runs behind. */
+export function useMuted(): string[] {
+  return useSyncExternalStore(
+    (l) => {
+      mutedListeners.add(l);
+      return () => mutedListeners.delete(l);
+    },
+    () => muted,
+    () => muted,
   );
 }

@@ -1,0 +1,1 @@
+ALTER TABLE public.alert_phones ADD COLUMN muted text[] NOT NULL DEFAULT '{}';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { inWindow, liveLook, newsOf, nextMatch, type Watched } from "@/lib/match-watch";
+import { hears, inWindow, liveLook, newsOf, nextMatch, type Watched } from "@/lib/match-watch";
 
 const match = (over: Partial<Watched> = {}): Watched => ({
   matchId: "1",
@@ -58,5 +58,11 @@ describe("closed-app match alerts", () => {
     expect(next?.atHome).toBe(true);
     const now = liveLook({ competitions: [{ status: { type: { state: "in", shortDetail: "12'" } }, competitors: [{ homeAway: "home", score: "1" }, { homeAway: "away", score: "0" }] }] }, next as Watched);
     expect([now.state, now.homeScore, now.awayScore, now.clock]).toEqual(["live", 1, 0, "12'"]);
+  });
+
+  it("sends nothing about a match to a phone that muted it", () => {
+    expect(hears({ muted: ["401"] }, "401")).toBe(false);
+    expect(hears({ muted: ["401"] }, "402")).toBe(true);
+    expect(hears({ muted: [] }, "401")).toBe(true);
   });
 });

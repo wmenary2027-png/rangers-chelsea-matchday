@@ -1,7 +1,7 @@
 // Watches each club's match and tells every phone that follows the club. Called once a minute by the schedule.
 import type { Database } from "@/integrations/supabase/types";
 
-import { type ClubKey, inWindow, liveLook, newsOf, nextMatch, type Push, type Watched } from "./match-watch";
+import { type ClubKey, hears, inWindow, liveLook, newsOf, nextMatch, type Push, type Watched } from "./match-watch";
 
 type Row = Database["public"]["Tables"]["match_watch"]["Row"];
 
@@ -77,7 +77,7 @@ export async function knownPhone(token: string): Promise<boolean> {
 const PAGE = 500;
 const AT_ONCE = 25;
 
-/** Sends one notification to every phone that follows the club, and forgets phones Firebase no longer knows. */
+/** Sends one notification to every phone that follows the club and has not muted the match, and forgets phones Firebase no longer knows. */
 export async function sendToClub(club: ClubKey, push: Push, matchId: string): Promise<{ sent: number; failed: number }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const count = { sent: 0, failed: 0 };
@@ -85,7 +85,7 @@ export async function sendToClub(club: ClubKey, push: Push, matchId: string): Pr
   for (;;) {
     const { data, error } = await supabaseAdmin
       .from("alert_phones")
-      .select("token")
+      .select("token, muted")
       .eq(club, true)
       .gt("token", after)
       .order("token")
@@ -94,7 +94,7 @@ export async function sendToClub(club: ClubKey, push: Push, matchId: string): Pr
     if (!data.length) break;
     after = data[data.length - 1]!.token;
     for (let i = 0; i < data.length; i += AT_ONCE) {
-      const batch = data.slice(i, i + AT_ONCE);
+      const batch = data.slice(i, i + AT_ONCE).filter((p) => hears(p, matchId));
       const answers = await Promise.all(batch.map((p) => sendToPhone(p.token, club, push, matchId).catch((): Sent => "failed")));
       const gone = batch.filter((_, n) => answers[n] === "gone").map((p) => p.token);
       count.sent += answers.filter((a) => a === "sent").length;

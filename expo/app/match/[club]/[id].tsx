@@ -7,12 +7,13 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MatchHero } from "@/components/match/MatchHero";
-import { SegmentedControl } from "@/components/native";
+import { SegmentedControl, Toggle } from "@/components/native";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { type ClubKey, clubs, fetchMatchDetail, type LinePlayer, type LineUp, type Match, type MatchDetail, type Moment } from "@/lib/football";
 import { readable } from "@/lib/layout";
 import { useClubData } from "@/lib/store";
+import { setMuted, useAlertsWanted, useMuted } from "@/lib/useAlerts";
 import { openHighlights, useHighlight } from "@/lib/useHighlight";
 import { symbolProps } from "@/lib/symbols";
 import { cover, fonts, useThemeColors } from "@/lib/theme";
@@ -127,6 +128,8 @@ export default function MatchScreen() {
   const match = data ? [data.live, ...data.results, ...data.fixtures].find((m) => m?.id === params.id) : undefined;
 
   const highlight = useHighlight(match);
+  const alertsOn = useAlertsWanted()[clubKey];
+  const muted = useMuted();
   const [detail, setDetail] = useState<MatchDetail>();
   const [failed, setFailed] = useState(false);
   const matchId = match?.id;
@@ -182,6 +185,16 @@ export default function MatchScreen() {
       </View>
 
       <View style={readable}>
+        {alertsOn && (match.state === "scheduled" || match.state === "live") ? (
+          <View className="px-margin pt-inset">
+            <Toggle
+              label="Mute this match"
+              detail="No reminder, goals or full time. For watching on a stream that runs behind."
+              value={muted.includes(match.id)}
+              onChange={(on) => setMuted(match.id, on)}
+            />
+          </View>
+        ) : null}
         <Heading>Highlights</Heading>
         {detail?.clips.map((clip) => (
           <Pressable

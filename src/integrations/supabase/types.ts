@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           chelsea: boolean
           created_at: string
+          muted: string[]
           platform: string
           rangers: boolean
           token: string
@@ -27,6 +28,7 @@ export type Database = {
         Insert: {
           chelsea?: boolean
           created_at?: string
+          muted?: string[]
           platform: string
           rangers?: boolean
           token: string
@@ -35,6 +37,7 @@ export type Database = {
         Update: {
           chelsea?: boolean
           created_at?: string
+          muted?: string[]
           platform?: string
           rangers?: boolean
           token?: string

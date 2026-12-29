@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { matchNews, reminderPlan } from "./alerts";
+import { audible, matchNews, reminderPlan, withMuted } from "./alerts";
 import type { Match } from "./football";
 
 const match = (over: Partial<Match>): Match => ({
@@ -39,4 +39,20 @@ test("kick-off and full time are told once, and an unchanged score says nothing"
   expect(matchNews(live(2, 1), { ...live(2, 1), state: "finished" }, "rangers")?.title).toBe("Full time: Rangers 2–1 Dundee");
   expect(matchNews(live(2, 1), live(2, 1), "rangers")).toBeUndefined();
   expect(matchNews(undefined, live(2, 1), "rangers")).toBeUndefined();
+});
+
+test("a muted match gives no reminder, goal or full-time alert", () => {
+  const at = Date.parse("2026-12-29T11:00:00Z");
+  const fixture = match({});
+  expect(reminderPlan([fixture], "rangers", at, 10, [fixture.id])).toEqual([]);
+  expect(reminderPlan([fixture], "rangers", at, 10, ["another"])).toHaveLength(1);
+  const goal = matchNews(live(0, 0), live(1, 0), "rangers")!;
+  expect(audible(goal, [goal.matchId])).toBe(false);
+  expect(audible(goal, [])).toBe(true);
+});
+
+test("muting and unmuting a match changes only that match", () => {
+  expect(withMuted(["1"], "2", true)).toEqual(["1", "2"]);
+  expect(withMuted(["1", "2"], "1", false)).toEqual(["2"]);
+  expect(withMuted(["1", "2"], "2", true)).toEqual(["1", "2"]);
 });

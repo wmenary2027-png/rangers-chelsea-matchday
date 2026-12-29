@@ -106,3 +106,8 @@ export function liveLook(json: Json, match: Watched): Watched {
     ...(state === "live" && comp.status?.type?.shortDetail ? { clock: String(comp.status.type.shortDetail) } : {}),
   };
 }
+
+/** Whether a phone wants this match's alerts: not when its owner muted the match, say to watch it on a delayed stream. */
+export function hears(phone: { muted: readonly string[] | null }, matchId: string): boolean {
+  return !(phone.muted ?? []).includes(matchId);
+}
