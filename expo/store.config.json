@@ -1,0 +1,37 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "info": {
+      "en-US": {
+        "title": "Rangers & Chelsea Fixtures",
+        "subtitle": "Live Scores, Highlights, Trans",
+        "description": "Everything you follow about Rangers and Chelsea, gathered in one place.\n\nSee upcoming fixtures at a glance, then open any match for the details: goals, cards and substitutions, plus the substitutes list. Teams are named about an hour before kick-off, and a written summary of the match is there when you want the story.\n\nNot sure where to watch? Each match page shows the UK television channel when one is listed.\n\nCatch up on highlights, browse player profiles, explore team pages and keep an eye on the latest transfer news for each club.\n\nChoose which clubs you want to hear about and set up alerts, so the news you care about finds you.\n\nThe Live tab lets you sign in to your own provider and browse its channels, so you can watch from inside the app.\n\nBuilt for fans who follow both clubs and want one clean, fast app for them.",
+        "keywords": [
+          "football",
+          "soccer",
+          "gers",
+          "blues",
+          "match",
+          "goals",
+          "club",
+          "squad",
+          "news",
+          "kickoff",
+          "player",
+          "alerts",
+          "tv"
+        ],
+        "promoText": ""
+      }
+    }
+  },
+  "play": {
+    "info": {
+      "en-US": {
+        "title": "Rangers & Chelsea",
+        "shortDescription": "Fixtures, match details, highlights, transfers and alerts for both clubs.",
+        "fullDescription": "Rangers & Chelsea brings the two clubs you follow together in a single football app. Check what is coming up, dig into the detail of every match and stay on top of the news without switching between sites.\n\nFixtures and match details\nBrowse upcoming fixtures, then open a match to see goals, cards and substitutions as they are recorded. Starting line-ups are named about an hour before kick-off, and the substitutes are listed alongside them. A written summary helps you catch up on how a game unfolded.\n\nWhere to watch\nEach match page shows the UK television channel when one is listed, so you know where to tune in before kick-off.\n\nHighlights and classics\nWatch highlights from recent games and revisit memorable matches from each side's past in the classics section.\n\nPlayers, teams and transfers\nOpen player profiles, look through team pages and follow the latest transfer stories for either club.\n\nAlerts you control\nPick the clubs you want to hear about and choose what you are told. Notifications keep supporters informed without constant checking.\n\nLive channels\nSign in to your own TV provider on the Live tab to browse its channels by category and play them in the app.\n\nWhether you support one side or both, this app keeps fixtures, results, news and viewing options within easy reach."
+      }
+    }
+  }
+}
