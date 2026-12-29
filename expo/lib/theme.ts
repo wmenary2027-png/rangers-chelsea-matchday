@@ -13,38 +13,53 @@ export const hairline = StyleSheet.hairlineWidth;
 // Hex mirror of the RGB channels in global.css — change a token in both places.
 export const palette = {
   light: {
-    background: "#f2f2f7",
-    foreground: "#000000",
-    card: "#ffffff",
-    cardForeground: "#000000",
-    primary: "#0040dd",
+    background: "#ffffff",
+    foreground: "#0b1220",
+    card: "#f3f5f9",
+    cardForeground: "#0b1220",
+    primary: "#1b458f",
     primaryForeground: "#ffffff",
-    secondary: "#e5e5ea",
-    secondaryForeground: "#000000",
-    muted: "#e5e5ea",
-    mutedForeground: "#5c5c61",
-    destructive: "#d70015",
+    secondary: "#eceff4",
+    secondaryForeground: "#0b1220",
+    muted: "#eceff4",
+    mutedForeground: "#566074",
+    destructive: "#c8102e",
     destructiveForeground: "#ffffff",
-    border: "#e7e7e8",
-    input: "#e5e5ea",
+    border: "#e3e6ec",
+    input: "#eceff4",
   },
   dark: {
-    background: "#000000",
-    foreground: "#ffffff",
-    card: "#1c1c1e",
-    cardForeground: "#ffffff",
-    primary: "#409cff",
-    primaryForeground: "#000000",
-    secondary: "#2c2c2e",
-    secondaryForeground: "#ffffff",
-    muted: "#2c2c2e",
-    mutedForeground: "#98989d",
-    destructive: "#ff453a",
-    destructiveForeground: "#000000",
-    border: "#38383a",
-    input: "#2c2c2e",
+    background: "#090e1a",
+    foreground: "#f4f6fb",
+    card: "#131a2b",
+    cardForeground: "#f4f6fb",
+    primary: "#8fb2ff",
+    primaryForeground: "#06122b",
+    secondary: "#1c2438",
+    secondaryForeground: "#f4f6fb",
+    muted: "#1c2438",
+    mutedForeground: "#9aa5bc",
+    destructive: "#ff5a6a",
+    destructiveForeground: "#1a0005",
+    border: "#262f45",
+    input: "#1c2438",
   },
 } as const;
+
+// The idea: a pocket fixture card for two clubs that fills itself in. Blue cover, white inside, condensed lettering.
+// The cover band wears the selected club's own blue in both appearances; everything on it is white or a tint of it.
+export const cover = {
+  rangers: "#1b458f",
+  chelsea: "#034694",
+  ink: "#ffffff",
+  inkMuted: "#cfdcf7",
+  fill: "#ffffff24",
+  crest: "#ffffff",
+  live: "#ff5a6a",
+} as const;
+
+// Barlow Condensed, loaded in app/_layout.tsx: team names, kick-off times, scores and table figures.
+export const fonts = { display: "BarlowCondensed_700Bold", displayMedium: "BarlowCondensed_600SemiBold" } as const;
 
 export type ColorScheme = keyof typeof palette;
 export type ThemeColors = (typeof palette)[ColorScheme];

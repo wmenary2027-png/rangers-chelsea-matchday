@@ -1,0 +1,206 @@
+import { Image } from "expo-image";
+import { useLocalSearchParams } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import * as WebBrowser from "expo-web-browser";
+import { useCallback, useEffect, useState } from "react";
+import { Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { MatchHero } from "@/components/match/MatchHero";
+import { Button } from "@/components/ui/Button";
+import { Text } from "@/components/ui/Text";
+import { type ClubKey, clubs, fetchMatchDetail, highlightsSearchUrl, type Match, type MatchDetail, type Moment } from "@/lib/football";
+import { readable } from "@/lib/layout";
+import { useClubData } from "@/lib/store";
+import { symbolProps } from "@/lib/symbols";
+import { cover, fonts, useThemeColors } from "@/lib/theme";
+import { cn } from "@/lib/utils";
+
+function open(url: string) {
+  WebBrowser.openBrowserAsync(url).catch(() => {});
+}
+
+function Heading({ children }: { children: string }) {
+  return (
+    <Text accessibilityRole="header" className="px-margin pb-stack pt-group text-[17px] font-semibold leading-[22px]">
+      {children}
+    </Text>
+  );
+}
+
+function MomentRow({ moment, match }: { moment: Moment; match: Match }) {
+  const card = /card/i.test(moment.kind);
+  const team = moment.home ? match.home.name : match.away.name;
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${moment.minute}, ${moment.kind}, ${moment.player}, ${team}`}
+      className="min-h-[52px] flex-row items-center gap-item px-margin py-stack"
+    >
+      <Text style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 26 }} className="w-[52px] text-primary">
+        {moment.minute}
+      </Text>
+      <View className="flex-1">
+        <Text className={cn("text-[17px] leading-[22px]", !card && "font-semibold")}>{moment.player}</Text>
+        <Text className="text-[13px] leading-[18px] text-muted-foreground">
+          {/own/i.test(moment.kind) ? `Own goal, counts for ${team}` : `${moment.kind}, ${team}`}
+        </Text>
+      </View>
+      {card ? (
+        <View
+          style={{ width: 14, height: 20, borderRadius: 3 }}
+          className={/red/i.test(moment.kind) ? "bg-destructive" : "bg-[#f2c200]"}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+export default function MatchScreen() {
+  const insets = useSafeAreaInsets();
+  const c = useThemeColors();
+  const params = useLocalSearchParams<{ club: string; id: string }>();
+  const clubKey: ClubKey = params.club === "chelsea" ? "chelsea" : "rangers";
+  const club = clubs[clubKey];
+  const { data, loading } = useClubData(clubKey);
+  const match = data ? [data.live, ...data.results, ...data.fixtures].find((m) => m?.id === params.id) : undefined;
+
+  const [detail, setDetail] = useState<MatchDetail>();
+  const [failed, setFailed] = useState(false);
+  const matchId = match?.id;
+  const state = match?.state;
+
+  const load = useCallback(() => {
+    if (!match) return;
+    setFailed(false);
+    fetchMatchDetail(match, club)
+      .then(setDetail)
+      .catch(() => setFailed(true));
+    // The match object changes on every refresh; its id and state are what matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchId, state, club]);
+
+  useEffect(load, [load]);
+
+  if (!match) {
+    return (
+      <View className="flex-1 items-center justify-center bg-background px-margin">
+        <Text className="text-center text-[17px] text-muted-foreground">
+          {loading ? "Loading the match" : "This match is no longer listed."}
+        </Text>
+      </View>
+    );
+  }
+
+  const played = match.state === "finished" || match.state === "live";
+
+  return (
+    <ScrollView
+      className="flex-1 bg-background"
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+    >
+      <View style={{ backgroundColor: cover[clubKey] }} className="px-margin py-group">
+        <View style={readable}>
+          <MatchHero match={match} />
+        </View>
+      </View>
+
+      <View style={readable}>
+        <Heading>Highlights</Heading>
+        {detail?.clips.map((clip) => (
+          <Pressable
+            key={clip.id}
+            accessibilityRole="button"
+            accessibilityLabel={`Watch: ${clip.title}`}
+            onPress={() => open(clip.url)}
+            className="min-h-[76px] flex-row items-center gap-item px-margin py-stack active:bg-secondary"
+          >
+            <View className="h-[60px] w-[106px] items-center justify-center overflow-hidden rounded-control bg-muted">
+              {clip.thumbnail ? (
+                <Image source={{ uri: clip.thumbnail }} style={{ width: 106, height: 60 }} contentFit="cover" transition={200} />
+              ) : null}
+              <View className="absolute h-[28px] w-[28px] items-center justify-center rounded-full bg-black/60">
+                <SymbolView {...symbolProps("play.fill")} size={16} tintColor={cover.ink} />
+              </View>
+            </View>
+            <View className="flex-1">
+              <Text numberOfLines={2} className="text-[17px] leading-[22px]">
+                {clip.title}
+              </Text>
+              {clip.seconds ? (
+                <Text className="text-[13px] leading-[18px] text-muted-foreground">
+                  {Math.floor(clip.seconds / 60)}:{String(clip.seconds % 60).padStart(2, "0")}
+                </Text>
+              ) : null}
+            </View>
+          </Pressable>
+        ))}
+        {played ? (
+          <View className="gap-stack px-margin pt-stack">
+            <Button variant="tinted" onPress={() => open(highlightsSearchUrl(match))}>
+              Find highlights on YouTube
+            </Button>
+          </View>
+        ) : (
+          <Text className="px-margin text-[17px] leading-[22px] text-muted-foreground">
+            Goals and highlights appear here once the match has been played.
+          </Text>
+        )}
+
+        {played ? (
+          <>
+            <Heading>Goals and cards</Heading>
+            {!detail && !failed ? (
+              <View className="gap-item px-margin">
+                {[0, 1, 2].map((i) => (
+                  <View key={i} className="h-[40px] rounded-control bg-muted" />
+                ))}
+              </View>
+            ) : null}
+            {failed ? (
+              <View className="gap-item px-margin">
+                <Text className="text-[17px] leading-[22px] text-muted-foreground">Couldn't load the match details.</Text>
+                <Button onPress={load}>Try again</Button>
+              </View>
+            ) : null}
+            {detail?.moments.map((m) => <MomentRow key={m.id} moment={m} match={match} />)}
+            {detail && detail.moments.length === 0 ? (
+              <Text className="px-margin text-[17px] leading-[22px] text-muted-foreground">No goals or cards recorded.</Text>
+            ) : null}
+          </>
+        ) : null}
+
+        {detail && detail.facts.length > 0 ? (
+          <>
+            <Heading>Match figures</Heading>
+            {detail.facts.map((f) => (
+              <View
+                key={f.label}
+                accessible
+                accessibilityLabel={`${f.label}: ${match.home.name} ${f.home}, ${match.away.name} ${f.away}`}
+                className="min-h-[44px] flex-row items-center px-margin"
+              >
+                <Text style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 26, fontVariant: ["tabular-nums"] }} className="w-[64px]">
+                  {f.home}
+                </Text>
+                <Text className="flex-1 text-center text-[15px] leading-[20px] text-muted-foreground">{f.label}</Text>
+                <Text
+                  style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 26, fontVariant: ["tabular-nums"], color: c.foreground }}
+                  className="w-[64px] text-right"
+                >
+                  {f.away}
+                </Text>
+              </View>
+            ))}
+            {detail.attendance ? (
+              <Text className="px-margin pt-inset text-center text-[13px] leading-[18px] text-muted-foreground">
+                Attendance {detail.attendance.toLocaleString("en-GB")}
+              </Text>
+            ) : null}
+          </>
+        ) : null}
+      </View>
+    </ScrollView>
+  );
+}
