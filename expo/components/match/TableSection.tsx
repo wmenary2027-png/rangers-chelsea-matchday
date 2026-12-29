@@ -260,11 +260,15 @@ function ScorersList({ above }: { above: React.ReactNode }) {
   );
 }
 
-export default function TableScreen() {
+/** The league table, the day's other scores and the club's scorers. */
+export function TableSection({ above: outer }: { above: React.ReactNode }) {
   const [section, setSection] = useState<Section>("table");
   const above = (
-    <View className="px-margin pt-inset">
-      <SegmentedControl options={sections} value={section} onChange={setSection} />
+    <View>
+      {outer}
+      <View className="px-margin pt-inset">
+        <SegmentedControl options={sections} value={section} onChange={setSection} />
+    </View>
     </View>
   );
   const { club } = useClub();

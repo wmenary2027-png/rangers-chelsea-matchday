@@ -167,6 +167,11 @@ function WatchLive({ match, club }: { match: Match; club: ClubKey }) {
       {!tv.value && tv.failed ? (
         <Text className="px-margin pb-stack text-[17px] leading-[22px] text-muted-foreground">Couldn't check the television listing.</Text>
       ) : null}
+      {shown.some((b) => b.channels.some((ch) => /^sky sports (cricket|golf|tennis|f1|racing|action|arena|mix|nfl|darts|\+)/i.test(ch))) ? (
+        <Text className="px-margin pb-stack text-[13px] leading-[18px] text-muted-foreground">
+          Sky puts football on its other sports channels when several matches kick off at once, so this listing is right.
+        </Text>
+      ) : null}
       <LinkRow title={own.name} detail="The club's own live coverage and commentary" onPress={() => open(own.url)} />
       <Text className="px-margin pt-stack text-[13px] leading-[18px] text-muted-foreground">
         UK broadcasters, which may need a subscription. Each opens on its own site.

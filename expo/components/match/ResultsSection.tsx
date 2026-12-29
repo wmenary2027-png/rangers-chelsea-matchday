@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { ClubScreen, SectionTitle } from "@/components/match/ClubScreen";
@@ -23,9 +24,11 @@ function Form({ results }: { results: Match[] }) {
   );
 }
 
-export default function ResultsScreen() {
+/** The season's results, newest first. */
+export function ResultsSection({ above }: { above: ReactNode }) {
   return (
     <ClubScreen<Match>
+      above={above}
       hero={(data, club) =>
         data.results[0] ? (
           <Pressable

@@ -15,7 +15,13 @@
     "ios": {
       "supportsTablet": false,
       "requireFullScreen": true,
-      "bundleIdentifier": "app.pcc2f03ea24a5462dae1ea178d86d19f4"
+      "bundleIdentifier": "app.pcc2f03ea24a5462dae1ea178d86d19f4",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoadsForMedia": true,
+          "NSAllowsArbitraryLoads": true
+        }
+      }
     },
     "web": {
       "bundler": "metro",
@@ -28,7 +34,16 @@
       "expo-status-bar",
       "expo-web-browser",
       "expo-image",
-      "expo-font"
+      "expo-font",
+      "expo-video",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
     ],
     "android": {
       "package": "app.pcc2f03ea24a5462dae1ea178d86d19f4",

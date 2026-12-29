@@ -16,3 +16,7 @@
 - [x] Injuries: Chelsea also read from the Premier League fitness notes, doubts listed
 - [x] Classic moments: many more videos for both clubs (hours of content)
 - [x] Player page fitness must come from the injuries list (Chermiti showed as available)
+- [x] Check Chelsea match listed on Sky Sports Cricket in Watch live
+- [x] Live tab: sign in to the user's own provider with Xtream Codes details, list and play its channels
+- [x] Matches tab holds Fixtures, Results and Table; tabs are Matches, Highlights, Live, Club
+- [ ] Live tab: confirm on a real phone that a channel from the provider plays (needs a fresh install and the user's details)
