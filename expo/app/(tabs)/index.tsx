@@ -1,7 +1,8 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { SymbolView } from "expo-symbols";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
+import { Pressable } from "@/components/ui/Pressable";
 
 import { AlertsRow } from "@/components/match/AlertsRow";
 import { ClubScreen, SectionTitle } from "@/components/match/ClubScreen";

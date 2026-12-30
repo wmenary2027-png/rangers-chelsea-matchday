@@ -2,7 +2,8 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import type { ReactNode } from "react";
-import { Pressable, Text as RNText, View } from "react-native";
+import { Text as RNText, View } from "react-native";
+import { Pressable } from "@/components/ui/Pressable";
 
 import { ClubScreen, SectionTitle } from "@/components/match/ClubScreen";
 import { Text } from "@/components/ui/Text";

@@ -1,7 +1,8 @@
 import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
 import type { ReactNode } from "react";
-import { Pressable, Text as RNText, View } from "react-native";
+import { Text as RNText, View } from "react-native";
+import { Pressable } from "@/components/ui/Pressable";
 
 import { ClubScreen, SectionTitle } from "@/components/match/ClubScreen";
 import { CoverNote } from "@/components/match/MatchHero";

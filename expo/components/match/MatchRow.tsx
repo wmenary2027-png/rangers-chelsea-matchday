@@ -1,5 +1,6 @@
 import { router } from "expo-router";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
+import { Pressable } from "@/components/ui/Pressable";
 
 import { Text } from "@/components/ui/Text";
 import { dayNumber, kickOff, monthShort } from "@/lib/dates";

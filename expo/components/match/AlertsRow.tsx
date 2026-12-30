@@ -1,7 +1,8 @@
 import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, View } from "react-native";
+import { Pressable } from "@/components/ui/Pressable";
 
 import { Toggle } from "@/components/native";
 import { NotificationPrimer } from "@/components/os/NotificationPrimer";

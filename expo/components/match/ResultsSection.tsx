@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
+import { Pressable } from "@/components/ui/Pressable";
 
 import { ClubScreen, SectionTitle } from "@/components/match/ClubScreen";
 import { CoverNote, MatchHero } from "@/components/match/MatchHero";
