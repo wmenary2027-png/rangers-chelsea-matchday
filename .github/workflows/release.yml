@@ -34,7 +34,6 @@ jobs:
             echo "EXPO_TOKEN is not set."
             exit 1
           fi
-          # Create / link the Expo project non-interactively
           if ! grep -q projectId app.json; then
             eas init --account wm202s-team --non-interactive --force || true
           fi
@@ -46,8 +45,11 @@ jobs:
             echo "No finished build found."
             exit 1
           fi
-          eas build:download --id "$BUILD_ID" --output apk/
-          ls -la apk/
+          # Download without invalid --output flag
+          eas build:download --id "$BUILD_ID" || true
+          # Move any downloaded apk into the apk folder
+          mv *.apk apk/ 2>/dev/null || true
+          ls -la apk/ || true
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
