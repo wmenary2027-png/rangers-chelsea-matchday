@@ -60,17 +60,21 @@ export default function RootLayout() {
   const scheme = useAppColorScheme();
   const entranceReady = useEntranceReady();
   const [fontsLoaded, fontsFailed] = useFonts({ BarlowCondensed_600SemiBold, BarlowCondensed_700Bold });
-  const { asking } = useDevice();
+  const { asking, mode } = useDevice();
+
+  // Force dark theme on TV / Fire Stick so the background matches the phone.
+  useLayoutEffect(() => {
+    if (mode === "tv") {
+      colorScheme.set("dark");
+    } else if (Platform.OS === "web") {
+      colorScheme.set(userInterfaceStyle === "automatic" ? "system" : userInterfaceStyle);
+    }
+  }, [mode]);
 
   useLayoutEffect(() => {
     if (Platform.OS !== "web") return;
-    colorScheme.set(userInterfaceStyle === "automatic" ? "system" : userInterfaceStyle);
-  }, []);
-
-  useLayoutEffect(() => {
-    if (Platform.OS !== "web") return;
-    document.documentElement.classList.toggle("dark", scheme === "dark");
-  }, [scheme]);
+    document.documentElement.classList.toggle("dark", scheme === "dark" || mode === "tv");
+  }, [scheme, mode]);
 
   if (!entranceReady || (!fontsLoaded && !fontsFailed)) return null;
 
@@ -80,11 +84,11 @@ export default function RootLayout() {
         <LovablePreviewErrorReporter>
           <LovablePreviewSafeArea>
             <LovableSimulatorGuard>
-              <ThemeProvider value={navigationThemes[scheme]}>
+              <ThemeProvider value={navigationThemes[mode === "tv" ? "dark" : scheme]}>
                 <LovablePreviewTextSelection />
                 <ReduceMotionSync />
                 <OSBridge />
-                <StatusBar style="auto" />
+                <StatusBar style={mode === "tv" ? "light" : "auto"} />
                 <ClubProvider>
                   <MatchAlerts />
                   <ExpandHost>
