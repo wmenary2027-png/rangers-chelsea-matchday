@@ -69,7 +69,7 @@ export default function SettingsScreen() {
           ) : null}
         </Row>
 
-        <Text className="text-2xl font-bold mt-6 mb-2">Live TV hardware settings</Text>
+        <Text className="text-2xl font-bold mt-6 mb-2">Live TV</Text>
 
         <Row label="Picture fit">
           <View className="flex-row gap-2 flex-wrap">
@@ -114,6 +114,18 @@ export default function SettingsScreen() {
           </Button>
           <Text className="text-xs text-muted-foreground mt-1">
             Uses the device hardware decoder when available. Turn off only if channels freeze or stutter.
+          </Text>
+        </Row>
+
+        <Row label="External player">
+          <Button
+            variant={settings.externalPlayer ? "default" : "tinted"}
+            onPress={() => setPlayerSettings({ externalPlayer: !settings.externalPlayer })}
+          >
+            {settings.externalPlayer ? "On (VLC / MX Player)" : "Off (built-in player)"}
+          </Button>
+          <Text className="text-xs text-muted-foreground mt-1">
+            When on, Live channels show a button to open the stream in VLC, MX Player or another app. Built-in player stays the default.
           </Text>
         </Row>
       </ScrollView>
