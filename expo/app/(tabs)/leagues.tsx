@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { FlatList, View } from "react-native";
+import { FlatList, View, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "@/components/ui/Pressable";
 
@@ -26,14 +26,78 @@ function MatchRow({ match }: { match: Match }) {
   );
 }
 
-function TableRowView({ row }: { row: TableRow }) {
+function TeamDetail({ row, onBack }: { row: TableRow; onBack: () => void }) {
+  const gd = Number(row.goalDifference);
+  const gdText = gd > 0 ? `+${gd}` : String(gd);
   return (
-    <View className="min-h-[40px] flex-row items-center px-margin py-1 border-b border-border">
+    <View className="flex-1 bg-background">
+      <View className="flex-row items-center px-margin pt-4 pb-2">
+        <Pressable onPress={onBack} className="min-h-[44px] justify-center px-2">
+          <Text className="text-[17px] text-primary">Back</Text>
+        </Pressable>
+        <Text className="flex-1 text-center text-xl font-bold">{row.name}</Text>
+        <View className="w-16" />
+      </View>
+      <ScrollView className="flex-1 px-margin">
+        <View className="gap-2 py-4">
+          <Text className="text-[15px] text-muted-foreground">Position</Text>
+          <Text className="text-[28px] font-bold">{row.rank}</Text>
+        </View>
+        <View className="flex-row gap-4 py-2">
+          <View className="flex-1">
+            <Text className="text-[13px] text-muted-foreground">Played</Text>
+            <Text className="text-[20px] font-semibold">{row.played}</Text>
+          </View>
+          <View className="flex-1">
+            <Text className="text-[13px] text-muted-foreground">Won</Text>
+            <Text className="text-[20px] font-semibold">{row.won}</Text>
+          </View>
+          <View className="flex-1">
+            <Text className="text-[13px] text-muted-foreground">Drawn</Text>
+            <Text className="text-[20px] font-semibold">{row.drawn}</Text>
+          </View>
+          <View className="flex-1">
+            <Text className="text-[13px] text-muted-foreground">Lost</Text>
+            <Text className="text-[20px] font-semibold">{row.lost}</Text>
+          </View>
+        </View>
+        <View className="flex-row gap-4 py-2">
+          <View className="flex-1">
+            <Text className="text-[13px] text-muted-foreground">Goals For</Text>
+            <Text className="text-[20px] font-semibold">{row.goalsFor}</Text>
+          </View>
+          <View className="flex-1">
+            <Text className="text-[13px] text-muted-foreground">Goals Against</Text>
+            <Text className="text-[20px] font-semibold">{row.goalsAgainst}</Text>
+          </View>
+          <View className="flex-1">
+            <Text className="text-[13px] text-muted-foreground">GD</Text>
+            <Text className="text-[20px] font-semibold">{gdText}</Text>
+          </View>
+          <View className="flex-1">
+            <Text className="text-[13px] text-muted-foreground">Points</Text>
+            <Text className="text-[20px] font-semibold">{row.points}</Text>
+          </View>
+        </View>
+        {row.form && row.form.length > 0 ? (
+          <View className="py-2">
+            <Text className="text-[13px] text-muted-foreground">Form</Text>
+            <Text className="text-[18px] font-semibold">{row.form.join(" ")}</Text>
+          </View>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}
+
+function TableRowView({ row, onPress }: { row: TableRow; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} className="min-h-[48px] flex-row items-center px-margin py-2 border-b border-border active:bg-secondary">
       <Text className="w-8 text-[14px] text-muted-foreground">{row.rank}</Text>
       <Text numberOfLines={1} className="flex-1 text-[15px]">{row.name}</Text>
       <Text className="w-8 text-center text-[14px] text-muted-foreground">{row.played}</Text>
       <Text className="w-10 text-right text-[15px] font-semibold">{row.points}</Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -42,6 +106,7 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
   const [table, setTable] = useState<TableRow[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedTeam, setSelectedTeam] = useState<TableRow | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -77,10 +142,16 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
     void load();
   }, [league.slug]);
 
+  if (selectedTeam) {
+    return <TeamDetail row={selectedTeam} onBack={() => setSelectedTeam(null)} />;
+  }
+
   return (
     <View className="flex-1 bg-background">
       <View className="flex-row items-center px-margin pt-4 pb-2">
-        <Button variant="tinted" onPress={onBack}>Back</Button>
+        <Pressable onPress={onBack} className="min-h-[44px] justify-center px-2">
+          <Text className="text-[17px] text-primary">Back</Text>
+        </Pressable>
         <Text className="flex-1 text-center text-xl font-bold">{league.name}</Text>
         <View className="w-16" />
       </View>
@@ -119,7 +190,9 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
                       <Text className="w-8 text-center text-[12px] text-muted-foreground">P</Text>
                       <Text className="w-10 text-right text-[12px] text-muted-foreground">Pts</Text>
                     </View>
-                    {table.map((row) => <TableRowView key={row.teamId} row={row} />)}
+                    {table.map((row) => (
+                      <TableRowView key={row.teamId} row={row} onPress={() => setSelectedTeam(row)} />
+                    ))}
                   </>
                 ) : (
                   <Text className="px-margin text-muted-foreground">No standings available.</Text>
