@@ -130,7 +130,6 @@ export function parseCategories(json: Json, channels: Channel[]): Category[] {
     if (count > 0 && c?.category_name) out.push({ id, name: String(c.category_name).trim(), count });
     counts.delete(id);
   }
-  // For M3U, build categories from remaining group titles.
   for (const [id, count] of counts) {
     if (count > 0) out.push({ id, name: id || "All channels", count });
   }
@@ -154,12 +153,33 @@ export function searchChannels(channels: Channel[], typed: string, most = 100): 
     .slice(0, most);
 }
 
+/** RangersTV and common provider aliases for Rangers FC TV / SPFL Rangers channels. */
+const RANGERS_TV_ALIASES = [
+  "rangers tv",
+  "rangersfc tv",
+  "rangersfctv",
+  "spfl rangers",
+  "spfl: rangers",
+  "spfl rangers tv",
+  "spfl: rangers fc tv",
+  "rangers fc tv",
+];
+
+function isRangersTvChannel(name: string): boolean {
+  const n = plain(name);
+  if (RANGERS_TV_ALIASES.some((a) => n.includes(a))) return true;
+  // Any channel with both "rangers" and "tv", or "spfl" and "rangers".
+  return (n.includes("rangers") && n.includes("tv")) || (n.includes("spfl") && n.includes("rangers"));
+}
+
 /**
  * The user's channels that carry a named UK channel, such as Sky Sports Main Event: the listed name must appear
  * whole in the channel's name, so Sky Sports Football is not offered for Sky Sports F1.
+ * RangersTV listings also match common provider aliases (SPFL Rangers TV, Rangers FC TV, etc.).
  */
 export function carrying(channels: Channel[], listed: string[], each = 4): Channel[] {
   const out: Channel[] = [];
+  const wantRangersTv = listed.some((l) => /rangers\s*tv|rangersfc\s*tv/i.test(l));
   for (const wanted of listed) {
     const name = plain(wanted);
     if (!name || /\btbc\b/.test(name)) continue;
@@ -168,6 +188,13 @@ export function carrying(channels: Channel[], listed: string[], each = 4): Chann
       .sort((a, b) => a.name.length - b.name.length)
       .slice(0, each);
     out.push(...found);
+  }
+  // Extra aliases when the listing mentions RangersTV.
+  if (wantRangersTv) {
+    const aliases = channels
+      .filter((c) => isRangersTvChannel(c.name) && !out.includes(c))
+      .slice(0, each);
+    out.push(...aliases);
   }
   return out;
 }

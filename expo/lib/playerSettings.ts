@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 export type ContentFit = "contain" | "cover" | "fill";
 export type StreamForm = "m3u8" | "ts";
@@ -9,6 +9,8 @@ export interface PlayerSettings {
   preferredForm: StreamForm;
   /** Prefer hardware decoding when available (Android ExoPlayer). */
   hardwareDecode: boolean;
+  /** Offer to open streams in an external player (VLC, MX Player, etc.). */
+  externalPlayer: boolean;
 }
 
 const KEY = "player:settings:v1";
@@ -17,6 +19,7 @@ const defaults: PlayerSettings = {
   contentFit: "contain",
   preferredForm: "m3u8",
   hardwareDecode: true,
+  externalPlayer: false,
 };
 
 let state: PlayerSettings = { ...defaults };
