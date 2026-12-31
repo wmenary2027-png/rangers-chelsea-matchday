@@ -7,7 +7,7 @@ export function VideoPlayer({ videoId }: { videoId: string }) {
   const c = useThemeColors();
   return (
     <WebView
-      source={{ uri: `https://m.youtube.com/watch?v=${videoId}` }}
+      source={{ uri: `https://m.youtube.com/watch?v=${videoId}&cc_load_policy=0` }}
       style={{ flex: 1, backgroundColor: c.background }}
       allowsInlineMediaPlayback
       allowsFullscreenVideo
