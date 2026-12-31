@@ -95,6 +95,11 @@ function normalize(v: string): number[] {
     .map((n) => parseInt(n, 10) || 0);
 }
 
+async function followRedirect(url: string): Promise<string> {
+  const res = await fetch(url, { method: "HEAD", redirect: "follow" });
+  return res.url;
+}
+
 /** Download the APK and open the system installer. */
 export async function downloadAndInstall(apkUrl: string, fallbackUrl: string): Promise<{ ok: boolean; message: string }> {
   if (Platform.OS !== "android") {
@@ -102,8 +107,9 @@ export async function downloadAndInstall(apkUrl: string, fallbackUrl: string): P
     return { ok: false, message: "Install is only supported on Android." };
   }
   try {
+    const directUrl = await followRedirect(apkUrl);
     const fileUri = FileSystem.cacheDirectory + "update.apk";
-    const download = await FileSystem.downloadAsync(apkUrl, fileUri);
+    const download = await FileSystem.downloadAsync(directUrl, fileUri);
     const contentUri = await FileSystem.getContentUriAsync(download.uri);
     try {
       await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
@@ -119,7 +125,7 @@ export async function downloadAndInstall(apkUrl: string, fallbackUrl: string): P
       });
     }
     return { ok: true, message: "Download finished. Confirm the install." };
-  } catch {
+  } catch (e) {
     await Linking.openURL(fallbackUrl);
     return { ok: false, message: "Couldn't install in the app. Opening the release page." };
   }
