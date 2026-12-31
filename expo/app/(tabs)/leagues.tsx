@@ -41,25 +41,32 @@ function useSwipeBack(onBack: () => void) {
 async function fetchUpcoming(slug: string, teamId: string): Promise<Match[]> {
   const out: Match[] = [];
   const today = new Date();
-  for (let i = 0; i < 30; i++) {
+  const dates: string[] = [];
+  for (let i = 0; i < 14; i++) {
     const d = new Date(today);
     d.setDate(d.getDate() + i);
     const yyyy = d.getFullYear();
     const mm = String(d.getMonth() + 1).padStart(2, "0");
     const dd = String(d.getDate()).padStart(2, "0");
-    const dateStr = `${yyyy}${mm}${dd}`;
-    try {
-      const res = await fetch(`${scoreboardUrl(slug)}?dates=${dateStr}`);
-      if (!res.ok) continue;
-      const json = await res.json();
-      const matches = parseBoard(json);
-      for (const m of matches) {
-        if (m.home.id === teamId || m.away.id === teamId) {
-          if (m.state === "scheduled" || m.state === "live") out.push(m);
-        }
+    dates.push(`${yyyy}${mm}${dd}`);
+  }
+  const results = await Promise.all(
+    dates.map(async (dateStr) => {
+      try {
+        const res = await fetch(`${scoreboardUrl(slug)}?dates=${dateStr}`);
+        if (!res.ok) return [];
+        const json = await res.json();
+        return parseBoard(json);
+      } catch {
+        return [];
       }
-    } catch {
-      // skip
+    })
+  );
+  for (const matches of results) {
+    for (const m of matches) {
+      if ((m.home.id === teamId || m.away.id === teamId) && (m.state === "scheduled" || m.state === "live")) {
+        out.push(m);
+      }
     }
   }
   return out;
@@ -69,6 +76,7 @@ function TeamDetail({ row, league, onBack }: { row: TableRow; league: League; on
   const gd = Number(row.goalDifference);
   const gdText = gd > 0 ? `+${gd}` : String(gd);
   const swipe = useSwipeBack(onBack);
+  const insets = useSafeAreaInsets();
   const [fixtures, setFixtures] = useState<Match[]>([]);
   const [loadingFixtures, setLoadingFixtures] = useState(true);
 
@@ -83,7 +91,7 @@ function TeamDetail({ row, league, onBack }: { row: TableRow; league: League; on
 
   return (
     <View className="flex-1 bg-background" {...swipe}>
-      <View className="px-margin pt-4 pb-2">
+      <View className="px-margin pb-2" style={{ paddingTop: insets.top + 12 }}>
         <Text className="text-center text-xl font-bold">{row.name}</Text>
       </View>
       <ScrollView className="flex-1 px-margin">
@@ -164,6 +172,7 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
   const [error, setError] = useState<string | null>(null);
   const [selectedTeam, setSelectedTeam] = useState<TableRow | null>(null);
   const swipe = useSwipeBack(onBack);
+  const insets = useSafeAreaInsets();
 
   const load = async () => {
     setLoading(true);
@@ -205,7 +214,7 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
 
   return (
     <View className="flex-1 bg-background" {...swipe}>
-      <View className="px-margin pt-4 pb-2">
+      <View className="px-margin pb-2" style={{ paddingTop: insets.top + 12 }}>
         <Text className="text-center text-xl font-bold">{league.name}</Text>
       </View>
       {loading ? (
