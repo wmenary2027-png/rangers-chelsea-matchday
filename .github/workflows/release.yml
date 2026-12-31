@@ -1,0 +1,50 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: expo/package-lock.json
+
+      - name: Install Expo CLI
+        run: npm install -g eas-cli
+
+      - name: Build Android APK with EAS
+        working-directory: expo
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "EXPO_TOKEN secret is not set. Skipping build."
+            echo "Create a release without an APK."
+            exit 0
+          fi
+          eas build --platform android --profile preview --non-interactive --no-wait
+          # Wait for the build and download the APK
+          eas build:list --platform android --status finished --limit 1 --json > build.json
+          BUILD_ID=$(jq -r '.[0].id' build.json)
+          eas build:download --id "$BUILD_ID" --output apk/
+          ls -la apk/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
+          files: expo/apk/*.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
