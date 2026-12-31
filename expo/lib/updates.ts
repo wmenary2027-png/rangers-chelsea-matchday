@@ -103,28 +103,25 @@ export async function downloadAndInstall(apkUrl: string, fallbackUrl: string): P
   }
   try {
     const fileUri = FileSystem.cacheDirectory + "update.apk";
-    const { uri } = await FileSystem.downloadAsync(apkUrl, fileUri);
-    const contentUri = await FileSystem.getContentUriAsync(uri);
-    await IntentLauncher.startActivityAsync("android.intent.action.INSTALL_PACKAGE", {
-      data: contentUri,
-      flags: 1,
-      type: "application/vnd.android.package-archive",
-    });
-    return { ok: true, message: "Download finished. Confirm the install." };
-  } catch {
+    const download = await FileSystem.downloadAsync(apkUrl, fileUri);
+    const contentUri = await FileSystem.getContentUriAsync(download.uri);
     try {
-      const fileUri = FileSystem.cacheDirectory + "update.apk";
-      const contentUri = await FileSystem.getContentUriAsync(fileUri);
       await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
         data: contentUri,
         flags: 1,
         type: "application/vnd.android.package-archive",
       });
-      return { ok: true, message: "Download finished. Confirm the install." };
     } catch {
-      await Linking.openURL(fallbackUrl);
-      return { ok: false, message: "Couldn't install in the app. Opening the release page." };
+      await IntentLauncher.startActivityAsync("android.intent.action.INSTALL_PACKAGE", {
+        data: contentUri,
+        flags: 1,
+        type: "application/vnd.android.package-archive",
+      });
     }
+    return { ok: true, message: "Download finished. Confirm the install." };
+  } catch {
+    await Linking.openURL(fallbackUrl);
+    return { ok: false, message: "Couldn't install in the app. Opening the release page." };
   }
 }
 
