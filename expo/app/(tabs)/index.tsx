@@ -58,7 +58,12 @@ const sections: { value: Section; label: string }[] = [
 export default function MatchesTab() {
   const [section, setSection] = useState<Section>("fixtures");
   const above = (
-    <View className="px-margin pt-inset">
+    <View className="px-margin pt-inset gap-3">
+      <View className="flex-row justify-end">
+        <Pressable onPress={() => router.push("/settings")} className="px-3 py-1.5 rounded-lg bg-secondary">
+          <Text className="text-sm font-semibold text-foreground">Settings</Text>
+        </Pressable>
+      </View>
       <SegmentedControl options={sections} value={section} onChange={setSection} />
     </View>
   );

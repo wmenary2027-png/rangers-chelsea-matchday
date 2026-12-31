@@ -19,7 +19,7 @@ import { symbolProps } from "@/lib/symbols";
 import { fonts, useThemeColors } from "@/lib/theme";
 import { channelsFor } from "@/lib/tv";
 import { useTv } from "@/lib/useCached";
-import { reloadChannels, signInToProvider, signOutOfProvider, useXtream } from "@/lib/useXtream";
+import { reloadChannels, signInToProvider, signInWithM3u, signOutOfProvider, useXtream } from "@/lib/useXtream";
 import { carrying, type Category, type Channel, fromLink, normalServer, searchChannels, unprotected } from "@/lib/xtream";
 import { useTvMode } from "@/lib/device";
 
@@ -47,9 +47,11 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function SignIn({ busy, error }: { busy: boolean; error?: string }) {
+  const [mode, setMode] = useState<"xtream" | "m3u">("xtream");
   const [server, setServer] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [m3uUrl, setM3uUrl] = useState("");
   const onServer = (said: string) => {
     const filled = fromLink(said);
     if (filled.server && filled.username && filled.password) {
@@ -61,28 +63,50 @@ function SignIn({ busy, error }: { busy: boolean; error?: string }) {
   return (
     <View className="gap-inset px-margin pt-inset">
       <Text className="text-[17px] leading-[24px]">
-        Sign in with the Xtream Codes details from a TV provider you subscribe to, and its channels play here in the app.
+        Sign in with Xtream Codes details or an M3U playlist URL from a TV provider you subscribe to.
       </Text>
-      <Field label="Provider address">
-        <Input accessibilityLabel="Provider address" value={server} onChangeText={onServer} placeholder="https://provider.example.com:8080" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-      </Field>
-      <Field label="Username">
-        <Input accessibilityLabel="Username" value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} textContentType="username" />
-      </Field>
-      <Field label="Password">
-        <Input accessibilityLabel="Password" value={password} onChangeText={setPassword} autoCapitalize="none" autoCorrect={false} secureTextEntry textContentType="password" />
-      </Field>
-      {unprotected(normalServer(server)) ? (
-        <Text className="text-[13px] leading-[18px] text-muted-foreground">
-          This is not an https address, so your details travel to the provider unprotected. Use its https address if it has one.
-        </Text>
-      ) : null}
-      {error ? <Text className="text-[15px] leading-[20px] text-destructive">{error}</Text> : null}
-      <Button disabled={busy} className={busy ? "opacity-60" : undefined} onPress={() => void signInToProvider({ server, username, password })}>
-        {busy ? "Signing in" : "Sign in"}
-      </Button>
+      <View className="flex-row gap-2">
+        <Button variant={mode === "xtream" ? "default" : "tinted"} onPress={() => setMode("xtream")}>
+          Xtream Codes
+        </Button>
+        <Button variant={mode === "m3u" ? "default" : "tinted"} onPress={() => setMode("m3u")}>
+          M3U Playlist
+        </Button>
+      </View>
+      {mode === "xtream" ? (
+        <>
+          <Field label="Provider address">
+            <Input accessibilityLabel="Provider address" value={server} onChangeText={onServer} placeholder="https://provider.example.com:8080" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+          </Field>
+          <Field label="Username">
+            <Input accessibilityLabel="Username" value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} textContentType="username" />
+          </Field>
+          <Field label="Password">
+            <Input accessibilityLabel="Password" value={password} onChangeText={setPassword} autoCapitalize="none" autoCorrect={false} secureTextEntry textContentType="password" />
+          </Field>
+          {unprotected(normalServer(server)) ? (
+            <Text className="text-[13px] leading-[18px] text-muted-foreground">
+              This is not an https address, so your details travel to the provider unprotected. Use its https address if it has one.
+            </Text>
+          ) : null}
+          {error ? <Text className="text-[15px] leading-[20px] text-destructive">{error}</Text> : null}
+          <Button disabled={busy} className={busy ? "opacity-60" : undefined} onPress={() => void signInToProvider({ server, username, password })}>
+            {busy ? "Signing in" : "Sign in"}
+          </Button>
+        </>
+      ) : (
+        <>
+          <Field label="M3U playlist URL">
+            <Input accessibilityLabel="M3U playlist URL" value={m3uUrl} onChangeText={setM3uUrl} placeholder="https://provider.example.com/get.php?username=...&type=m3u_plus" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+          </Field>
+          {error ? <Text className="text-[15px] leading-[20px] text-destructive">{error}</Text> : null}
+          <Button disabled={busy} className={busy ? "opacity-60" : undefined} onPress={() => void signInWithM3u(m3uUrl)}>
+            {busy ? "Loading playlist" : "Load playlist"}
+          </Button>
+        </>
+      )}
       <Text className="text-[13px] leading-[18px] text-muted-foreground">
-        Your details are kept on this phone only and sent to nobody but your provider. Only use a provider that holds the rights to the channels it sells.
+        Your details are kept on this device only and sent to nobody but your provider. Only use a provider that holds the rights to the channels it sells.
       </Text>
     </View>
   );
@@ -150,22 +174,18 @@ export default function LiveTab() {
   }, [tv.account, tv.channels, tv.categories, typed, rangers.data, chelsea.data, listing.value]);
 
   const ends = tv.expires ? `Subscription runs to ${new Date(tv.expires).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.` : undefined;
+  const signedAs = tv.account?.type === "m3u" ? "M3U playlist" : tv.account?.username;
   const header = (
     <View style={readable}>
-      <View className="flex-row items-center justify-between px-margin">
-        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 40 }}>
-          Live
-        </Text>
-        <Pressable onPress={() => router.push("/settings")} className="p-2">
-          <Text className="text-primary font-semibold">Settings</Text>
-        </Pressable>
-      </View>
+      <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 40 }} className="px-margin">
+        Live
+      </Text>
       {!tv.ready ? <RowSkeleton /> : null}
       {tv.ready && !tv.account ? <SignIn busy={tv.busy} error={tv.error} /> : null}
       {tv.account ? (
         <View className="gap-item px-margin pt-stack">
           <Text className="text-[13px] leading-[18px] text-muted-foreground">
-            Signed in as {tv.account.username}. {ends ?? ""}
+            Signed in as {signedAs}. {ends ?? ""}
           </Text>
           {tv.error ? <Text className="text-[15px] leading-[20px] text-destructive">{tv.error}</Text> : null}
           {tv.channels ? (

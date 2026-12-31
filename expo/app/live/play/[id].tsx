@@ -14,7 +14,7 @@ import { streamUrl } from "@/lib/xtream";
 /** One channel from the user's provider, playing in the app. */
 export default function PlayScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
-  const { account, ready } = useXtream();
+  const { account, ready, channels } = useXtream();
   const { preferredForm } = usePlayerSettings();
   const [form, setForm] = useState<"m3u8" | "ts">(preferredForm);
   const [attempt, setAttempt] = useState(0);
@@ -22,17 +22,16 @@ export default function PlayScreen() {
   const onFailed = useCallback(() => setFailed(true), []);
   const isTv = useTvMode();
 
+  const channel = channels?.find((c) => c.id === id);
+  const uri = channel?.streamUrl ?? (account && id ? streamUrl(account, id, form) : "");
+  const playForm = channel?.streamUrl ? (channel.streamUrl.includes(".m3u8") ? "m3u8" : "ts") : form;
+
   if (isTv) {
     return (
       <View className="flex-1 bg-black">
         <Stack.Screen options={{ headerShown: false }} />
-        {account && id && !failed ? (
-          <LivePlayer
-            key={`${form}-${attempt}`}
-            uri={streamUrl(account, id, form)}
-            form={form}
-            onFailed={onFailed}
-          />
+        {uri && !failed ? (
+          <LivePlayer key={`${playForm}-${attempt}`} uri={uri} form={playForm as "m3u8" | "ts"} onFailed={onFailed} />
         ) : (
           <View className="flex-1 items-center justify-center bg-black">
             <Text className="text-white text-xl">Loading channel...</Text>
@@ -46,8 +45,8 @@ export default function PlayScreen() {
     <View className="flex-1 bg-background">
       <Stack.Screen options={{ title: name || "Live" }} />
       <View style={readable}>
-        {account && id && !failed ? (
-          <LivePlayer key={`${form}-${attempt}`} uri={streamUrl(account, id, form)} form={form} onFailed={onFailed} />
+        {uri && !failed ? (
+          <LivePlayer key={`${playForm}-${attempt}`} uri={uri} form={playForm as "m3u8" | "ts"} onFailed={onFailed} />
         ) : (
           <View className="aspect-video bg-black" />
         )}
@@ -66,15 +65,17 @@ export default function PlayScreen() {
               >
                 Try again
               </Button>
-              <Button
-                variant="tinted"
-                onPress={() => {
-                  setForm((f) => (f === "m3u8" ? "ts" : "m3u8"));
-                  setFailed(false);
-                }}
-              >
-                Try the other form
-              </Button>
+              {!channel?.streamUrl ? (
+                <Button
+                  variant="tinted"
+                  onPress={() => {
+                    setForm((f) => (f === "m3u8" ? "ts" : "m3u8"));
+                    setFailed(false);
+                  }}
+                >
+                  Try the other form
+                </Button>
+              ) : null}
             </>
           ) : null}
           {ready && !account ? (
