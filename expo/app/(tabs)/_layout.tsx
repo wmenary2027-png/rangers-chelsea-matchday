@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { usePlatformTabsOptions } from "@/components/native";
 import { Pressable } from "@/components/ui/Pressable";
 import { Text } from "@/components/ui/Text";
-import { useTvMode } from "@/lib/device";
+import { setDeviceMode, useTvMode } from "@/lib/device";
 import { tabs, useTabColors } from "@/lib/tabs";
 
 export default function TabsLayout() {
@@ -33,22 +33,30 @@ export default function TabsLayout() {
   // TV / Fire Stick layout: vertical left rail
   return (
     <View className="flex-1 flex-row bg-background">
-      <View className="w-56 bg-card/80 border-r border-border p-4 justify-center gap-3">
-        <Text className="text-xl font-bold px-3 pb-4 text-primary">Rangers & Chelsea</Text>
-        {tabs.map((tab) => {
-          const active = currentTab === tab.name || (tab.name === "index" && currentTab === "(tabs)");
-          return (
-            <Pressable
-              key={tab.name}
-              onPress={() => router.navigate(`/(tabs)/${tab.name === "index" ? "" : tab.name}` as never)}
-              className={`p-3.5 rounded-xl flex-row items-center gap-3 ${active ? "bg-primary" : "bg-transparent"}`}
-            >
-              <Text className={`text-base font-semibold ${active ? "text-primary-foreground" : "text-foreground"}`}>
-                {tab.title}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <View className="w-56 bg-card/80 border-r border-border p-4 justify-between">
+        <View className="gap-3">
+          <Text className="text-xl font-bold px-3 pb-4 text-primary">Rangers & Chelsea</Text>
+          {tabs.map((tab) => {
+            const active = currentTab === tab.name || (tab.name === "index" && currentTab === "(tabs)");
+            return (
+              <Pressable
+                key={tab.name}
+                onPress={() => router.navigate(`/(tabs)/${tab.name === "index" ? "" : tab.name}` as never)}
+                className={`p-3.5 rounded-xl flex-row items-center gap-3 ${active ? "bg-primary" : "bg-transparent"}`}
+              >
+                <Text className={`text-base font-semibold ${active ? "text-primary-foreground" : "text-foreground"}`}>
+                  {tab.title}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Pressable
+          onPress={() => setDeviceMode("phone")}
+          className="p-3.5 rounded-xl bg-secondary"
+        >
+          <Text className="text-base font-semibold text-foreground text-center">Switch to Phone</Text>
+        </Pressable>
       </View>
       <View className="flex-1">
         <Slot />

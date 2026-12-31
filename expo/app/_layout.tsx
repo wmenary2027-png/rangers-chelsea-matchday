@@ -122,7 +122,7 @@ export default function RootLayout() {
                     <View className="w-full max-w-md rounded-2xl bg-card p-6 border border-border gap-4">
                       <Text className="text-2xl font-bold text-foreground text-center">Choose Layout</Text>
                       <Text className="text-muted-foreground text-center text-base">
-                        Choose how you want to use the app on this device. You can change this anytime in settings.
+                        Choose how you want to use the app on this device.
                       </Text>
                       <View className="gap-3 pt-2">
                         <Button onPress={() => setDeviceMode("tv")}>
