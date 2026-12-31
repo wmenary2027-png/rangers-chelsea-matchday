@@ -16,8 +16,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-          cache-dependency-path: expo/package-lock.json
 
       - name: Install Expo CLI
         run: npm install -g eas-cli
@@ -28,16 +26,21 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
-            echo "EXPO_TOKEN secret is not set. Skipping build."
-            echo "Create a release without an APK."
+            echo "EXPO_TOKEN secret is not set. Creating release without APK."
             exit 0
           fi
           eas build --platform android --profile preview --non-interactive --no-wait
-          # Wait for the build and download the APK
-          eas build:list --platform android --status finished --limit 1 --json > build.json
-          BUILD_ID=$(jq -r '.[0].id' build.json)
-          eas build:download --id "$BUILD_ID" --output apk/
-          ls -la apk/
+          # Give the build a moment to register, then download the latest finished one
+          sleep 10
+          eas build:list --platform android --status finished --limit 1 --json > build.json || true
+          BUILD_ID=$(jq -r '.[0].id // empty' build.json)
+          if [ -n "$BUILD_ID" ]; then
+            mkdir -p apk
+            eas build:download --id "$BUILD_ID" --output apk/ || echo "Download failed, continuing"
+            ls -la apk/ || true
+          else
+            echo "No finished build found yet. Release will be created without APK."
+          fi
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
