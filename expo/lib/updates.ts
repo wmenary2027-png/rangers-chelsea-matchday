@@ -17,8 +17,22 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
   const current = Constants.expoConfig?.version ?? "1.0.0";
   try {
     const res = await fetch(LATEST_API, {
-      headers: { Accept: "application/vnd.github+json" },
+      headers: {
+        Accept: "application/vnd.github+json",
+        "User-Agent": "RangersChelseaApp",
+      },
     });
+
+    // 404 means the repo has no published releases yet.
+    if (res.status === 404) {
+      return {
+        current,
+        hasUpdate: false,
+        url: RELEASES_URL,
+        message: `No releases published yet. You're on ${current}. Open the releases page to publish or check later.`,
+      };
+    }
+
     if (!res.ok) {
       return {
         current,
@@ -27,6 +41,7 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
         message: "Couldn't check for updates right now. You can open the releases page manually.",
       };
     }
+
     const data = (await res.json()) as { tag_name?: string; name?: string; html_url?: string };
     const latest = (data.tag_name ?? data.name ?? "").replace(/^v/i, "");
     const hasUpdate = latest && compareVersions(latest, current) > 0;
