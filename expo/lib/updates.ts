@@ -3,9 +3,9 @@ import { Linking, Platform } from "react-native";
 import * as FileSystem from "expo-file-system";
 import * as IntentLauncher from "expo-intent-launcher";
 
-const EXPO_ACCOUNT = "wm202s-team";
-const EXPO_PROJECT = "pcc2f03ea24a5462dae1ea178d86d19f4";
-const BUILDS_URL = `https://expo.dev/accounts/${EXPO_ACCOUNT}/projects/${EXPO_PROJECT}/builds`;
+const REPO = "wmenary2027-png/rangers-chelsea-matchday";
+const RELEASES_URL = `https://github.com/${REPO}/releases`;
+const LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`;
 
 export interface UpdateInfo {
   current: string;
@@ -19,28 +19,47 @@ export interface UpdateInfo {
 export async function checkForUpdate(): Promise<UpdateInfo> {
   const current = Constants.expoConfig?.version ?? "1.0.0";
   try {
-    const res = await fetch(`https://api.expo.dev/v2/projects/${EXPO_PROJECT}/builds?platform=android&status=finished&limit=1`, {
-      headers: { Accept: "application/json" },
+    const res = await fetch(LATEST_API, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        "User-Agent": "RangersChelseaApp",
+      },
     });
+
+    if (res.status === 404) {
+      return {
+        current,
+        hasUpdate: false,
+        url: RELEASES_URL,
+        message: `No releases found. You're on ${current}. Create a release with a tag higher than ${current}.`,
+      };
+    }
+
     if (!res.ok) {
       return {
         current,
         hasUpdate: false,
-        url: BUILDS_URL,
+        url: RELEASES_URL,
         message: "Couldn't check for updates right now.",
       };
     }
-    const data = (await res.json()) as { data?: { id: string; appVersion?: string; artifacts?: { buildUrl?: string } }[] };
-    const build = data.data?.[0];
-    const latest = build?.appVersion;
+
+    const data = (await res.json()) as {
+      tag_name?: string;
+      name?: string;
+      html_url?: string;
+      assets?: { name: string; browser_download_url: string }[];
+    };
+    const raw = data.tag_name ?? data.name ?? "";
+    const latest = raw.replace(/^v/i, "").trim();
     const hasUpdate = latest && isNewer(latest, current);
-    const apkUrl = build?.artifacts?.buildUrl;
+    const apk = data.assets?.find((a) => a.name.endsWith(".apk"));
     return {
       current,
-      latest,
+      latest: latest || undefined,
       hasUpdate,
-      url: BUILDS_URL,
-      apkUrl,
+      url: data.html_url || RELEASES_URL,
+      apkUrl: apk?.browser_download_url,
       message: hasUpdate
         ? `Update available: ${latest} (you have ${current}).`
         : `You're on the latest version (${current}).`,
@@ -49,7 +68,7 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
     return {
       current,
       hasUpdate: false,
-      url: BUILDS_URL,
+      url: RELEASES_URL,
       message: "Couldn't check for updates.",
     };
   }
@@ -104,7 +123,7 @@ export async function downloadAndInstall(apkUrl: string, fallbackUrl: string): P
       return { ok: true, message: "Download finished. Confirm the install." };
     } catch {
       await Linking.openURL(fallbackUrl);
-      return { ok: false, message: "Couldn't install in the app. Opening the builds page." };
+      return { ok: false, message: "Couldn't install in the app. Opening the release page." };
     }
   }
 }
