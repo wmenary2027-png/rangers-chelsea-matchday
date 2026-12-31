@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { FlatList, View, ScrollView, PanResponder, Platform, TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "@/components/ui/Pressable";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { SectionTitle } from "@/components/match/ClubScreen";
 import { Button } from "@/components/ui/Button";
@@ -38,7 +39,15 @@ function useSwipeBack(onBack: () => void) {
   return Platform.OS === "web" ? {} : pan.panHandlers;
 }
 
+const cacheKey = (slug: string, teamId: string) => `fixtures-${slug}-${teamId}`;
+
 async function fetchUpcoming(slug: string, teamId: string): Promise<Match[]> {
+  const key = cacheKey(slug, teamId);
+  const cached = await AsyncStorage.getItem(key);
+  if (cached) {
+    const { at, data } = JSON.parse(cached);
+    if (Date.now() - at < 6 * 60 * 60_000) return data;
+  }
   const out: Match[] = [];
   const today = new Date();
   const dates: string[] = [];
@@ -69,6 +78,7 @@ async function fetchUpcoming(slug: string, teamId: string): Promise<Match[]> {
       }
     }
   }
+  await AsyncStorage.setItem(key, JSON.stringify({ at: Date.now(), data: out }));
   return out;
 }
 
