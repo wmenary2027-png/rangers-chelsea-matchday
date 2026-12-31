@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { setDeviceMode, useDevice } from "@/lib/device";
 import { setPlayerSettings, usePlayerSettings, type ContentFit, type StreamForm } from "@/lib/playerSettings";
-import { checkForUpdate, openUpdate, type UpdateInfo } from "@/lib/updates";
+import { checkForUpdate, downloadAndInstall, openUpdate, type UpdateInfo } from "@/lib/updates";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -23,13 +23,28 @@ export default function SettingsScreen() {
   const { mode } = useDevice();
   const settings = usePlayerSettings();
   const [checking, setChecking] = useState(false);
+  const [installing, setInstalling] = useState(false);
   const [info, setInfo] = useState<UpdateInfo | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
 
   const onCheck = async () => {
     setChecking(true);
+    setStatus(null);
     const result = await checkForUpdate();
     setInfo(result);
     setChecking(false);
+  };
+
+  const onInstall = async () => {
+    if (!info?.apkUrl) {
+      openUpdate(info?.url ?? "");
+      return;
+    }
+    setInstalling(true);
+    setStatus("Downloading update…");
+    const result = await downloadAndInstall(info.apkUrl, info.url);
+    setStatus(result.message);
+    setInstalling(false);
   };
 
   return (
@@ -63,8 +78,16 @@ export default function SettingsScreen() {
             <View className="mt-3 gap-2">
               <Text className={info.hasUpdate ? "text-primary" : "text-muted-foreground"}>{info.message}</Text>
               {info.hasUpdate ? (
-                <Button onPress={() => openUpdate(info.url)}>Open download / release</Button>
+                <>
+                  <Button disabled={installing} onPress={onInstall}>
+                    {installing ? "Downloading…" : "Download and install"}
+                  </Button>
+                  <Button variant="tinted" onPress={() => openUpdate(info.url)}>
+                    Open release page
+                  </Button>
+                </>
               ) : null}
+              {status ? <Text className="text-sm text-muted-foreground">{status}</Text> : null}
             </View>
           ) : null}
         </Row>

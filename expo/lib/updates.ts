@@ -1,5 +1,7 @@
 import Constants from "expo-constants";
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
+import * as FileSystem from "expo-file-system";
+import * as IntentLauncher from "expo-intent-launcher";
 
 const REPO = "wmenary2027-png/rangers-chelsea-matchday";
 const RELEASES_URL = `https://github.com/${REPO}/releases`;
@@ -10,6 +12,7 @@ export interface UpdateInfo {
   latest?: string;
   hasUpdate: boolean;
   url: string;
+  apkUrl?: string;
   message: string;
 }
 
@@ -41,16 +44,22 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
       };
     }
 
-    const data = (await res.json()) as { tag_name?: string; name?: string; html_url?: string };
+    const data = (await res.json()) as {
+      tag_name?: string;
+      name?: string;
+      html_url?: string;
+      assets?: { name: string; browser_download_url: string }[];
+    };
     const raw = data.tag_name ?? data.name ?? "";
-    // Accept tags like "1.03", "v1.0.1", "1.0.1", "wm" etc. Pull out the numeric part.
     const latest = raw.replace(/^v/i, "").trim();
     const hasUpdate = latest && isNewer(latest, current);
+    const apk = data.assets?.find((a) => a.name.endsWith(".apk"));
     return {
       current,
       latest: latest || undefined,
       hasUpdate,
       url: data.html_url || RELEASES_URL,
+      apkUrl: apk?.browser_download_url,
       message: hasUpdate
         ? `Update available: ${latest} (you have ${current}).`
         : `You're on the latest version (${current}). Latest release tag is "${raw}".`,
@@ -65,7 +74,6 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
   }
 }
 
-/** True when a looks newer than b. Handles "1.03" vs "1.0.0" and "v1.0.1". */
 function isNewer(a: string, b: string): boolean {
   const pa = normalize(a);
   const pb = normalize(b);
@@ -85,6 +93,28 @@ function normalize(v: string): number[] {
     .split(".")
     .filter(Boolean)
     .map((n) => parseInt(n, 10) || 0);
+}
+
+/** Download the APK and open the system installer. Falls back to the release page if it fails. */
+export async function downloadAndInstall(apkUrl: string, fallbackUrl: string): Promise<{ ok: boolean; message: string }> {
+  if (Platform.OS !== "android") {
+    await Linking.openURL(fallbackUrl);
+    return { ok: false, message: "Install is only supported on Android. Opening the release page." };
+  }
+  try {
+    const fileUri = FileSystem.cacheDirectory + "update.apk";
+    const { uri } = await FileSystem.downloadAsync(apkUrl, fileUri);
+    const contentUri = await FileSystem.getContentUriAsync(uri);
+    await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
+      data: contentUri,
+      flags: 1,
+      type: "application/vnd.android.package-archive",
+    });
+    return { ok: true, message: "Download finished. Confirm the install on the next screen." };
+  } catch (e) {
+    await Linking.openURL(fallbackUrl);
+    return { ok: false, message: "Couldn't download in the app. Opening the release page instead." };
+  }
 }
 
 export function openUpdate(url: string) {
