@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { KeyboardAvoidingView, Platform, View, ScrollView } from "react-native";
 import { Pressable } from "@/components/ui/Pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -25,7 +25,7 @@ import { carrying, type Category, type Channel, fromLink, normalServer, searchCh
 import { useTvMode } from "@/lib/device";
 
 const DAY = 24 * 60 * 60_000;
-const HIDE_CHANNELS_KEY = "hide-channel-sections";
+const HIDDEN_CATEGORIES_KEY = "hidden-categories";
 
 function soon(live: Match | undefined, fixtures: Match[]): Match | undefined {
   if (live) return live;
@@ -108,23 +108,30 @@ function SignIn({ busy, error }: { busy: boolean; error?: string }) {
   );
 }
 
-function CategoryRow({ category }: { category: Category }) {
+function CategoryRow({ category, hidden, onToggleHide }: { category: Category; hidden: boolean; onToggleHide: () => void }) {
   const c = useThemeColors();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${category.name}, ${category.count} channels`}
-      onPress={() => router.push({ pathname: "/live/[category]", params: { category: category.id || "all", name: category.name } })}
-      className="min-h-[72px] flex-row items-center gap-4 px-margin py-4 border-b border-border active:bg-secondary"
-    >
-      <Text numberOfLines={1} className="flex-1 text-[18px]">
-        {category.name}
-      </Text>
-      <Text className="text-[16px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-        {category.count}
-      </Text>
-      <SymbolView {...symbolProps("chevron.right")} size={20} tintColor={c.mutedForeground} />
-    </Pressable>
+    <View className="min-h-[72px] flex-row items-center border-b border-border">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${category.name}, ${category.count} channels`}
+        onPress={() => router.push({ pathname: "/live/[category]", params: { category: category.id || "all", name: category.name } })}
+        className="flex-1 flex-row items-center gap-4 px-margin py-4 active:bg-secondary"
+      >
+        <Text numberOfLines={1} className="flex-1 text-[18px]">
+          {category.name}
+        </Text>
+        <Text className="text-[16px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+          {category.count}
+        </Text>
+        <SymbolView {...symbolProps("chevron.right")} size={20} tintColor={c.mutedForeground} />
+      </Pressable>
+      <Pressable onPress={onToggleHide} className="px-4 py-4">
+        <Text className={hidden ? "text-primary text-sm" : "text-muted-foreground text-sm"}>
+          {hidden ? "Show" : "Hide"}
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -136,22 +143,27 @@ export default function LiveTab() {
   const rangers = useClubData("rangers");
   const chelsea = useClubData("chelsea");
   const [typed, setTyped] = useState("");
-  const [hideChannels, setHideChannels] = useState(false);
+  const [hiddenCats, setHiddenCats] = useState<string[]>([]);
   const isTv = useTvMode();
   const bottom = Platform.OS === "web" ? clearance : insets.bottom + (Platform.OS === "ios" ? 64 : 0);
   const numColumns = isTv ? 4 : 2;
 
-  useMemo(() => {
-    AsyncStorage.getItem(HIDE_CHANNELS_KEY).then((v) => {
-      if (v === "1") setHideChannels(true);
+  useEffect(() => {
+    AsyncStorage.getItem(HIDDEN_CATEGORIES_KEY).then((v) => {
+      if (v) setHiddenCats(JSON.parse(v));
     });
   }, []);
 
-  const toggleHide = async () => {
-    const next = !hideChannels;
-    setHideChannels(next);
-    await AsyncStorage.setItem(HIDE_CHANNELS_KEY, next ? "1" : "0");
+  const toggleHideCategory = async (id: string) => {
+    const next = hiddenCats.includes(id) ? hiddenCats.filter((x) => x !== id) : [...hiddenCats, id];
+    setHiddenCats(next);
+    await AsyncStorage.setItem(HIDDEN_CATEGORIES_KEY, JSON.stringify(next));
   };
+
+  const visibleCategories = useMemo(() => {
+    if (!tv.categories) return [];
+    return tv.categories.filter((c) => !hiddenCats.includes(c.id || c.name));
+  }, [tv.categories, hiddenCats]);
 
   const matchChannels = useMemo(() => {
     const out: { title: string; channels: Channel[]; note?: string }[] = [];
@@ -192,12 +204,7 @@ export default function LiveTab() {
           </Text>
           {tv.error ? <Text className="text-[15px] leading-[20px] text-destructive">{tv.error}</Text> : null}
           {tv.channels ? (
-            <>
-              <Input accessibilityLabel="Search channels" value={typed} onChangeText={setTyped} placeholder="Search channels" autoCapitalize="none" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" />
-              <Button variant="tinted" onPress={toggleHide}>
-                {hideChannels ? "Show channel sections" : "Hide channel sections"}
-              </Button>
-            </>
+            <Input accessibilityLabel="Search channels" value={typed} onChangeText={setTyped} placeholder="Search channels" autoCapitalize="none" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" />
           ) : null}
         </View>
       ) : null}
@@ -247,11 +254,16 @@ export default function LiveTab() {
           </View>
         ))}
 
-        {!searchResults && !hideChannels && tv.categories && tv.categories.length > 0 ? (
+        {!searchResults && visibleCategories.length > 0 ? (
           <View style={{ width: "100%" }}>
             <SectionTitle>All channels</SectionTitle>
-            {tv.categories.map((cat) => (
-              <CategoryRow key={cat.id || cat.name} category={cat} />
+            {visibleCategories.map((cat) => (
+              <CategoryRow
+                key={cat.id || cat.name}
+                category={cat}
+                hidden={hiddenCats.includes(cat.id || cat.name)}
+                onToggleHide={() => toggleHideCategory(cat.id || cat.name)}
+              />
             ))}
           </View>
         ) : null}
