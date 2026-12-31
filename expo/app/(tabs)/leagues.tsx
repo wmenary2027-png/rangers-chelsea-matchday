@@ -6,8 +6,8 @@ import { Pressable } from "@/components/ui/Pressable";
 import { SectionTitle } from "@/components/match/ClubScreen";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
-import { leagues, type League, scoreboardUrl, standingsUrl, teamScheduleUrl } from "@/lib/leagues";
-import { parseBoard, parseSchedule, parseTable, type Match, type TableRow } from "@/lib/football";
+import { leagues, type League, scoreboardUrl, standingsUrl } from "@/lib/leagues";
+import { parseBoard, parseTable, type Match, type TableRow } from "@/lib/football";
 import { fonts } from "@/lib/theme";
 import { readable } from "@/lib/layout";
 
@@ -38,6 +38,33 @@ function useSwipeBack(onBack: () => void) {
   return Platform.OS === "web" ? {} : pan.panHandlers;
 }
 
+async function fetchUpcoming(slug: string, teamId: string): Promise<Match[]> {
+  const out: Match[] = [];
+  const today = new Date();
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(today);
+    d.setDate(d.getDate() + i);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    const dateStr = `${yyyy}${mm}${dd}`;
+    try {
+      const res = await fetch(`${scoreboardUrl(slug)}?dates=${dateStr}`);
+      if (!res.ok) continue;
+      const json = await res.json();
+      const matches = parseBoard(json);
+      for (const m of matches) {
+        if (m.home.id === teamId || m.away.id === teamId) {
+          if (m.state === "scheduled" || m.state === "live") out.push(m);
+        }
+      }
+    } catch {
+      // skip
+    }
+  }
+  return out;
+}
+
 function TeamDetail({ row, league, onBack }: { row: TableRow; league: League; onBack: () => void }) {
   const gd = Number(row.goalDifference);
   const gdText = gd > 0 ? `+${gd}` : String(gd);
@@ -47,19 +74,9 @@ function TeamDetail({ row, league, onBack }: { row: TableRow; league: League; on
 
   useEffect(() => {
     const load = async () => {
-      try {
-        const res = await fetch(teamScheduleUrl(league.slug, row.teamId));
-        if (res.ok) {
-          const json = await res.json();
-          const all = parseSchedule(json, row.teamId);
-          const upcoming = all.filter((m) => m.state === "scheduled" || m.state === "live");
-          setFixtures(upcoming);
-        }
-      } catch {
-        // ignore
-      } finally {
-        setLoadingFixtures(false);
-      }
+      const upcoming = await fetchUpcoming(league.slug, row.teamId);
+      setFixtures(upcoming);
+      setLoadingFixtures(false);
     };
     void load();
   }, [league.slug, row.teamId]);
