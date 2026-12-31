@@ -15,13 +15,13 @@ import { useToast } from "@/components/ui/Toast";
 import { shortDate } from "@/lib/dates";
 import { type ClubKey, clubs, fetchMatchDetail, type LinePlayer, type LineUp, type Match, type MatchDetail, type Meeting, type Moment, record, sides } from "@/lib/football";
 import { readable } from "@/lib/layout";
-import { isBackendAvailable } from "@/lib/lovable-api";
 import { shareText } from "@/lib/share";
 import { useClubData } from "@/lib/store";
 import { broadcasters, channelsFor, clubChannels } from "@/lib/tv";
-import { useMatchSummary, useTv } from "@/lib/useCached";
+import { useTv } from "@/lib/useCached";
 import { setMuted, useAlertsWanted, useMuted } from "@/lib/useAlerts";
 import { openHighlights, useHighlight } from "@/lib/useHighlight";
+import { useNews } from "@/lib/useNews";
 import { symbolProps } from "@/lib/symbols";
 import { cover, fonts, useThemeColors } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -125,7 +125,6 @@ function LineUps({ lineUps, match, own }: { lineUps: { home: LineUp; away: LineU
   );
 }
 
-/** A place to go: a broadcaster, or another team. */
 function LinkRow({ title, detail, onPress, label }: { title: string; detail?: string; onPress?: () => void; label?: string }) {
   const c = useThemeColors();
   return (
@@ -145,7 +144,6 @@ function LinkRow({ title, detail, onPress, label }: { title: string; detail?: st
   );
 }
 
-/** Where the match is shown: the UK channels carrying it, then the club's own service. Official broadcasters only. */
 function WatchLive({ match, club }: { match: Match; club: ClubKey }) {
   const tv = useTv();
   const shown = broadcasters(channelsFor(match, tv.value ?? []));
@@ -182,41 +180,48 @@ function WatchLive({ match, club }: { match: Match; club: ClubKey }) {
   );
 }
 
-/** The report of the match, written by AI on the server from the score, the goals and the figures once it is over. */
-function Summary({ matchId }: { matchId: string }) {
-  const report = useMatchSummary(matchId);
-  const { value } = report;
-  const quiet = "px-margin text-[17px] leading-[22px] text-muted-foreground";
+/** Published match reports from newspapers and broadcasters, shown under finished games. */
+function MatchReports({ match, club }: { match: Match; club: ClubKey }) {
+  const { articles, loading } = useNews(club);
+  const opponent = match.home.name === clubs[club].name ? match.away.name : match.home.name;
+  const keywords = [opponent, "report", "match", "full time", "result", "defeat", "win", "draw"].map((s) => s.toLowerCase());
+  const relevant = articles.filter((a) => {
+    const text = `${a.title} ${a.summary ?? ""}`.toLowerCase();
+    return keywords.some((k) => text.includes(k));
+  }).slice(0, 5);
   return (
     <>
-      <Heading>Match summary</Heading>
-      {value?.summary ? (
-        <>
-          <Text selectable className="px-margin text-[17px] leading-[24px]">
-            {value.summary}
-          </Text>
-          <Text className="px-margin pt-stack text-[13px] leading-[18px] text-muted-foreground">
-            Written by AI from the score, the goals and the match figures{value.writtenAt ? `, ${shortDate(value.writtenAt)}` : ""}.
-          </Text>
-        </>
-      ) : value?.unavailable ? (
-        <Text className={quiet}>No summary could be written for this match.</Text>
-      ) : value?.paused ? (
-        <Text className={quiet}>Match summaries are paused for now. This one will be written when they start again.</Text>
-      ) : value ? (
-        <Text className={quiet}>The summary is being written. It appears here a few minutes after the final whistle.</Text>
-      ) : report.failed ? (
-        <View className="gap-item px-margin">
-          <Text className="text-[17px] leading-[22px] text-muted-foreground">Couldn't load the match summary.</Text>
-          <Button onPress={report.reload}>Try again</Button>
-        </View>
-      ) : (
+      <Heading>Match reports</Heading>
+      {loading && relevant.length === 0 ? (
         <View className="gap-stack px-margin">
-          {[0, 1, 2].map((i) => (
-            <View key={i} className="h-[20px] rounded-control bg-muted" />
+          {[0, 1].map((i) => (
+            <View key={i} className="h-[40px] rounded-control bg-muted" />
           ))}
         </View>
+      ) : relevant.length > 0 ? (
+        relevant.map((a) => (
+          <Pressable
+            key={a.id}
+            accessibilityRole="button"
+            accessibilityLabel={`${a.title}. Opens the report`}
+            onPress={() => open(a.url)}
+            className="min-h-[64px] flex-row items-center gap-item px-margin py-stack active:bg-secondary"
+          >
+            <View className="flex-1">
+              <Text numberOfLines={2} className="text-[17px] leading-[22px]">{a.title}</Text>
+              <Text className="text-[13px] leading-[18px] text-muted-foreground">{a.source}</Text>
+            </View>
+            <SymbolView {...symbolProps("chevron.right")} size={18} tintColor={useThemeColors().mutedForeground} />
+          </Pressable>
+        ))
+      ) : (
+        <Text className="px-margin text-[17px] leading-[22px] text-muted-foreground">
+          No published reports found yet. Check the News tab for the latest headlines.
+        </Text>
       )}
+      <Text className="px-margin pt-stack text-[13px] leading-[18px] text-muted-foreground">
+        Reports from newspapers and broadcasters. Opens on their site.
+      </Text>
     </>
   );
 }
@@ -276,15 +281,12 @@ export default function MatchScreen() {
     setFailed(false);
     fetchMatchDetail(match, club)
       .then(setDetail)
-      // A missed update during the match keeps the goals already listed.
       .catch(() => setDetail((before) => (before ? before : (setFailed(true), before))));
-    // The match object changes on every refresh; its id and state are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId, state, club]);
 
   useEffect(load, [load]);
 
-  // While the match is on, a change in the score brings the new goal into the list below.
   const score = `${match?.home.score}-${match?.away.score}`;
   useEffect(() => {
     if (state === "live") load();
@@ -340,7 +342,7 @@ export default function MatchScreen() {
           </View>
         ) : null}
         {match.state === "scheduled" || match.state === "live" ? <WatchLive match={match} club={clubKey} /> : null}
-        {match.state === "finished" && isBackendAvailable() ? <Summary matchId={match.id} /> : null}
+        {match.state === "finished" ? <MatchReports match={match} club={clubKey} /> : null}
         <Heading>Highlights</Heading>
         {detail?.clips.map((clip) => (
           <Pressable
@@ -450,16 +452,6 @@ export default function MatchScreen() {
                 </Text>
               </View>
             ))}
-            {detail.factsMissing ? (
-              <Text className="px-margin pt-stack text-[13px] leading-[18px] text-muted-foreground">
-                Possession, shots and corners were not recorded for this match.
-              </Text>
-            ) : null}
-            {detail.attendance ? (
-              <Text className="px-margin pt-inset text-center text-[13px] leading-[18px] text-muted-foreground">
-                Attendance {detail.attendance.toLocaleString("en-GB")}
-              </Text>
-            ) : null}
           </>
         ) : null}
       </View>
