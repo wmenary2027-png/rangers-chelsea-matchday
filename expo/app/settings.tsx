@@ -1,13 +1,15 @@
 import { Stack } from "expo-router";
-import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { useState, useEffect } from "react";
+import { ScrollView, View, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { setDeviceMode, useDevice } from "@/lib/device";
 import { setPlayerSettings, usePlayerSettings, type ContentFit, type StreamForm } from "@/lib/playerSettings";
 import { checkForUpdate, downloadAndInstall, openUpdate, type UpdateInfo } from "@/lib/updates";
+import { useXtream } from "@/lib/useXtream";
 
 const WHATS_NEW = [
   "Favourites for Live TV channels",
@@ -17,6 +19,8 @@ const WHATS_NEW = [
   "Swipe left to go back in leagues",
   "Teams in league tables are now clickable",
 ];
+
+const HIDDEN_CATEGORIES_KEY = "hidden-categories";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -31,11 +35,25 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { mode } = useDevice();
   const settings = usePlayerSettings();
+  const tv = useXtream();
   const [checking, setChecking] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [info, setInfo] = useState<UpdateInfo | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [showWhatsNew, setShowWhatsNew] = useState(false);
+  const [hiddenCats, setHiddenCats] = useState<string[]>([]);
+
+  useEffect(() => {
+    AsyncStorage.getItem(HIDDEN_CATEGORIES_KEY).then((v) => {
+      if (v) setHiddenCats(JSON.parse(v));
+    });
+  }, []);
+
+  const toggleHideCategory = async (id: string) => {
+    const next = hiddenCats.includes(id) ? hiddenCats.filter((x) => x !== id) : [...hiddenCats, id];
+    setHiddenCats(next);
+    await AsyncStorage.setItem(HIDDEN_CATEGORIES_KEY, JSON.stringify(next));
+  };
 
   const onCheck = async () => {
     setChecking(true);
@@ -112,6 +130,26 @@ export default function SettingsScreen() {
         </Row>
 
         <Text className="text-2xl font-bold mt-6 mb-2">Live TV</Text>
+
+        {tv.categories && tv.categories.length > 0 ? (
+          <Row label="Hidden categories">
+            <Text className="text-xs text-muted-foreground mb-2">
+              Tap to hide or show a category in the Live list.
+            </Text>
+            {tv.categories.map((cat) => {
+              const id = cat.id || cat.name;
+              const hidden = hiddenCats.includes(id);
+              return (
+                <Pressable key={id} onPress={() => toggleHideCategory(id)} className="flex-row items-center justify-between py-2">
+                  <Text className={hidden ? "text-muted-foreground" : ""}>{cat.name}</Text>
+                  <Text className={hidden ? "text-primary text-sm" : "text-muted-foreground text-sm"}>
+                    {hidden ? "Hidden" : "Visible"}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </Row>
+        ) : null}
 
         <Row label="Picture fit">
           <View className="flex-row gap-2 flex-wrap">

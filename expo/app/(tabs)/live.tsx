@@ -108,30 +108,23 @@ function SignIn({ busy, error }: { busy: boolean; error?: string }) {
   );
 }
 
-function CategoryRow({ category, hidden, onToggleHide }: { category: Category; hidden: boolean; onToggleHide: () => void }) {
+function CategoryRow({ category }: { category: Category }) {
   const c = useThemeColors();
   return (
-    <View className="min-h-[72px] flex-row items-center border-b border-border">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${category.name}, ${category.count} channels`}
-        onPress={() => router.push({ pathname: "/live/[category]", params: { category: category.id || "all", name: category.name } })}
-        className="flex-1 flex-row items-center gap-4 px-margin py-4 active:bg-secondary"
-      >
-        <Text numberOfLines={1} className="flex-1 text-[18px]">
-          {category.name}
-        </Text>
-        <Text className="text-[16px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-          {category.count}
-        </Text>
-        <SymbolView {...symbolProps("chevron.right")} size={20} tintColor={c.mutedForeground} />
-      </Pressable>
-      <Pressable onPress={onToggleHide} className="px-4 py-4">
-        <Text className={hidden ? "text-primary text-sm" : "text-muted-foreground text-sm"}>
-          {hidden ? "Show" : "Hide"}
-        </Text>
-      </Pressable>
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${category.name}, ${category.count} channels`}
+      onPress={() => router.push({ pathname: "/live/[category]", params: { category: category.id || "all", name: category.name } })}
+      className="min-h-[72px] flex-row items-center gap-4 px-margin py-4 border-b border-border active:bg-secondary"
+    >
+      <Text numberOfLines={1} className="flex-1 text-[18px]">
+        {category.name}
+      </Text>
+      <Text className="text-[16px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+        {category.count}
+      </Text>
+      <SymbolView {...symbolProps("chevron.right")} size={20} tintColor={c.mutedForeground} />
+    </Pressable>
   );
 }
 
@@ -153,12 +146,6 @@ export default function LiveTab() {
       if (v) setHiddenCats(JSON.parse(v));
     });
   }, []);
-
-  const toggleHideCategory = async (id: string) => {
-    const next = hiddenCats.includes(id) ? hiddenCats.filter((x) => x !== id) : [...hiddenCats, id];
-    setHiddenCats(next);
-    await AsyncStorage.setItem(HIDDEN_CATEGORIES_KEY, JSON.stringify(next));
-  };
 
   const visibleCategories = useMemo(() => {
     if (!tv.categories) return [];
@@ -258,12 +245,7 @@ export default function LiveTab() {
           <View style={{ width: "100%" }}>
             <SectionTitle>All channels</SectionTitle>
             {visibleCategories.map((cat) => (
-              <CategoryRow
-                key={cat.id || cat.name}
-                category={cat}
-                hidden={hiddenCats.includes(cat.id || cat.name)}
-                onToggleHide={() => toggleHideCategory(cat.id || cat.name)}
-              />
+              <CategoryRow key={cat.id || cat.name} category={cat} />
             ))}
           </View>
         ) : null}
