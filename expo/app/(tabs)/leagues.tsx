@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { FlatList, View, ScrollView, PanResponder, Platform, TextInput } from "react-native";
+import { FlatList, View, ScrollView, PanResponder, Platform, TextInput, Dimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "@/components/ui/Pressable";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -11,6 +11,8 @@ import { leagues, type League, scoreboardUrl, standingsUrl, teamScheduleUrl } fr
 import { parseBoard, parseSchedule, parseTable, type Match, type TableRow } from "@/lib/football";
 import { fonts } from "@/lib/theme";
 import { readable } from "@/lib/layout";
+
+const screenWidth = Dimensions.get("window").width;
 
 function MatchRow({ match }: { match: Match }) {
   const home = match.home.name;
@@ -31,9 +33,9 @@ function useSwipeBack(onBack: () => void) {
   const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (_, g) => g.x0 < 60 && g.dx > 15 && Math.abs(g.dy) < 25,
+      onMoveShouldSetPanResponder: (_, g) => g.x0 > screenWidth - 60 && g.dx < -15 && Math.abs(g.dy) < 25,
       onPanResponderRelease: (_, g) => {
-        if (g.dx > 50) onBack();
+        if (g.dx < -50) onBack();
       },
     })
   ).current;
