@@ -51,7 +51,7 @@ async function fetchUpcoming(slug: string, teamId: string): Promise<Match[]> {
   const out: Match[] = [];
   const today = new Date();
   const dates: string[] = [];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 90; i++) {
     const d = new Date(today);
     d.setDate(d.getDate() + i);
     const yyyy = d.getFullYear();
