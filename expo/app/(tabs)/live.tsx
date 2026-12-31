@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
 import { Pressable } from "@/components/ui/Pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { useTabBarClearance } from "@/components/floating-tab-bar";
 import { ChannelCard } from "@/components/live/ChannelCard";
@@ -30,6 +31,7 @@ type Line =
   | { kind: "category"; id: string; category: Category };
 
 const DAY = 24 * 60 * 60_000;
+const HIDE_CHANNELS_KEY = "hide-channel-sections";
 
 function soon(live: Match | undefined, fixtures: Match[]): Match | undefined {
   if (live) return live;
@@ -119,12 +121,12 @@ function CategoryRow({ category }: { category: Category }) {
       accessibilityRole="button"
       accessibilityLabel={`${category.name}, ${category.count} channels`}
       onPress={() => router.push({ pathname: "/live/[category]", params: { category: category.id || "all", name: category.name } })}
-      className="min-h-[48px] flex-row items-center gap-item px-margin py-stack active:bg-secondary"
+      className="min-h-[56px] flex-row items-center gap-item px-margin py-3 border-b border-border active:bg-secondary"
     >
-      <Text numberOfLines={2} className="flex-1 text-[17px] leading-[22px]">
+      <Text numberOfLines={1} className="flex-1 text-[16px]">
         {category.name}
       </Text>
-      <Text className="text-[15px] leading-[20px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+      <Text className="text-[14px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
         {category.count}
       </Text>
       <SymbolView {...symbolProps("chevron.right")} size={18} tintColor={c.mutedForeground} />
@@ -140,9 +142,23 @@ export default function LiveTab() {
   const rangers = useClubData("rangers");
   const chelsea = useClubData("chelsea");
   const [typed, setTyped] = useState("");
+  const [hideChannels, setHideChannels] = useState(false);
   const isTv = useTvMode();
   const bottom = Platform.OS === "web" ? clearance : insets.bottom + (Platform.OS === "ios" ? 64 : 0);
-  const numColumns = isTv ? 4 : 2;
+  const numColumns = isTv ? 3 : 2;
+
+  // Load hide preference
+  useMemo(() => {
+    AsyncStorage.getItem(HIDE_CHANNELS_KEY).then((v) => {
+      if (v === "1") setHideChannels(true);
+    });
+  }, []);
+
+  const toggleHide = async () => {
+    const next = !hideChannels;
+    setHideChannels(next);
+    await AsyncStorage.setItem(HIDE_CHANNELS_KEY, next ? "1" : "0");
+  };
 
   const lines = useMemo(() => {
     const out: Line[] = [];
@@ -168,10 +184,12 @@ export default function LiveTab() {
       }
       for (const channel of mine) out.push({ kind: "channel", id: `${key}-${channel.id}`, channel });
     }
-    out.push({ kind: "title", id: "t-groups", text: "All channels" });
-    for (const category of tv.categories ?? []) out.push({ kind: "category", id: `c-${category.id}`, category });
+    if (!hideChannels) {
+      out.push({ kind: "title", id: "t-groups", text: "All channels" });
+      for (const category of tv.categories ?? []) out.push({ kind: "category", id: `c-${category.id}`, category });
+    }
     return out;
-  }, [tv.account, tv.channels, tv.categories, typed, rangers.data, chelsea.data, listing.value]);
+  }, [tv.account, tv.channels, tv.categories, typed, rangers.data, chelsea.data, listing.value, hideChannels]);
 
   const ends = tv.expires ? `Subscription runs to ${new Date(tv.expires).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.` : undefined;
   const signedAs = tv.account?.type === "m3u" ? "M3U playlist" : tv.account?.username;
@@ -189,7 +207,12 @@ export default function LiveTab() {
           </Text>
           {tv.error ? <Text className="text-[15px] leading-[20px] text-destructive">{tv.error}</Text> : null}
           {tv.channels ? (
-            <Input accessibilityLabel="Search channels" value={typed} onChangeText={setTyped} placeholder="Search channels" autoCapitalize="none" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" />
+            <>
+              <Input accessibilityLabel="Search channels" value={typed} onChangeText={setTyped} placeholder="Search channels" autoCapitalize="none" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" />
+              <Button variant="tinted" onPress={toggleHide}>
+                {hideChannels ? "Show channel sections" : "Hide channel sections"}
+              </Button>
+            </>
           ) : null}
         </View>
       ) : null}

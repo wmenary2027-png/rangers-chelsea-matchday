@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "@/components/ui/Pressable";
@@ -40,21 +40,32 @@ function TableRowView({ row }: { row: TableRow }) {
 function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }) {
   const [matches, setMatches] = useState<Match[] | null>(null);
   const [table, setTable] = useState<TableRow[] | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [scoreRes, tableRes] = await Promise.all([
+      const [scoreRes, tableRes] = await Promise.allSettled([
         fetch(scoreboardUrl(league.slug)),
         fetch(standingsUrl(league.slug)),
       ]);
-      if (!scoreRes.ok || !tableRes.ok) throw new Error("Couldn't load league data");
-      const [scoreJson, tableJson] = await Promise.all([scoreRes.json(), tableRes.json()]);
-      setMatches(parseBoard(scoreJson));
-      setTable(parseTable(tableJson, ""));
+      let scoreData: Match[] = [];
+      let tableData: TableRow[] = [];
+      if (scoreRes.status === "fulfilled" && scoreRes.value.ok) {
+        const json = await scoreRes.value.json();
+        scoreData = parseBoard(json);
+      }
+      if (tableRes.status === "fulfilled" && tableRes.value.ok) {
+        const json = await tableRes.value.json();
+        tableData = parseTable(json, "");
+      }
+      if (scoreData.length === 0 && tableData.length === 0) {
+        throw new Error("No data available");
+      }
+      setMatches(scoreData);
+      setTable(tableData);
     } catch {
       setError("Couldn't load this league. Check your connection.");
     } finally {
@@ -62,8 +73,9 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
     }
   };
 
-  // Load on first render
-  if (matches === null && !loading && !error) void load();
+  useEffect(() => {
+    void load();
+  }, [league.slug]);
 
   return (
     <View className="flex-1 bg-background">
