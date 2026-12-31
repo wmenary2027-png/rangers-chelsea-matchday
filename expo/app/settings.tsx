@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 import { useState, useEffect } from "react";
-import { ScrollView, View, Pressable } from "react-native";
+import { ScrollView, View, Pressable, TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -10,6 +10,7 @@ import { setDeviceMode, useDevice } from "@/lib/device";
 import { setPlayerSettings, usePlayerSettings, type ContentFit, type StreamForm } from "@/lib/playerSettings";
 import { checkForUpdate, downloadAndInstall, openUpdate, type UpdateInfo } from "@/lib/updates";
 import { useXtream } from "@/lib/useXtream";
+import { getSyncCode, setSyncCode, clearSyncCode, syncToCloud, syncFromCloud } from "@/lib/sync";
 
 const WHATS_NEW = [
   "Favourites for Live TV channels",
@@ -42,10 +43,15 @@ export default function SettingsScreen() {
   const [status, setStatus] = useState<string | null>(null);
   const [showWhatsNew, setShowWhatsNew] = useState(false);
   const [hiddenCats, setHiddenCats] = useState<string[]>([]);
+  const [syncCode, setSyncCodeState] = useState("");
+  const [syncStatus, setSyncStatus] = useState<string | null>(null);
 
   useEffect(() => {
     AsyncStorage.getItem(HIDDEN_CATEGORIES_KEY).then((v) => {
       if (v) setHiddenCats(JSON.parse(v));
+    });
+    getSyncCode().then((code) => {
+      if (code) setSyncCodeState(code);
     });
   }, []);
 
@@ -76,6 +82,36 @@ export default function SettingsScreen() {
     setInstalling(false);
   };
 
+  const onSaveCode = async () => {
+    await setSyncCode(syncCode);
+    setSyncStatus("Code saved.");
+  };
+
+  const onGenerateCode = async () => {
+    const code = Math.random().toString(36).slice(2, 8);
+    setSyncCodeState(code);
+    await setSyncCode(code);
+    setSyncStatus("Code generated and saved.");
+  };
+
+  const onSyncTo = async () => {
+    setSyncStatus("Syncing…");
+    const result = await syncToCloud();
+    setSyncStatus(result.message);
+  };
+
+  const onSyncFrom = async () => {
+    setSyncStatus("Syncing…");
+    const result = await syncFromCloud();
+    setSyncStatus(result.message);
+  };
+
+  const onClearCode = async () => {
+    await clearSyncCode();
+    setSyncCodeState("");
+    setSyncStatus("Code cleared.");
+  };
+
   return (
     <>
       <Stack.Screen options={{ title: "Settings", headerShown: true }} />
@@ -97,6 +133,30 @@ export default function SettingsScreen() {
               Phone
             </Button>
           </View>
+        </Row>
+
+        <Row label="Sync settings">
+          <Text className="text-xs text-muted-foreground mb-2">
+            Use the same code on your phone and Fire Stick to sync settings. Don't share it.
+          </Text>
+          <TextInput
+            value={syncCode}
+            onChangeText={setSyncCodeState}
+            placeholder="Enter or generate a code"
+            className="bg-secondary rounded-lg px-3 py-2 text-[16px] mb-2"
+            placeholderTextColor="#888"
+            autoCapitalize="none"
+          />
+          <View className="flex-row gap-2 flex-wrap">
+            <Button onPress={onGenerateCode}>Generate</Button>
+            <Button variant="tinted" onPress={onSaveCode}>Save</Button>
+            <Button variant="tinted" onPress={onClearCode}>Clear</Button>
+          </View>
+          <View className="flex-row gap-2 mt-2">
+            <Button onPress={onSyncTo}>Sync to cloud</Button>
+            <Button variant="tinted" onPress={onSyncFrom}>Sync from cloud</Button>
+          </View>
+          {syncStatus ? <Text className="text-sm text-muted-foreground mt-2">{syncStatus}</Text> : null}
         </Row>
 
         <Row label="Updates">
