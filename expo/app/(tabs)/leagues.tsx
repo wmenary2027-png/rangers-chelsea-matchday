@@ -7,8 +7,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SectionTitle } from "@/components/match/ClubScreen";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
-import { leagues, type League, scoreboardUrl, standingsUrl } from "@/lib/leagues";
-import { parseBoard, parseTable, type Match, type TableRow } from "@/lib/football";
+import { leagues, type League, scoreboardUrl, standingsUrl, teamScheduleUrl } from "@/lib/leagues";
+import { parseBoard, parseSchedule, parseTable, type Match, type TableRow } from "@/lib/football";
 import { fonts } from "@/lib/theme";
 import { readable } from "@/lib/layout";
 
@@ -30,9 +30,10 @@ function MatchRow({ match }: { match: Match }) {
 function useSwipeBack(onBack: () => void) {
   const pan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => g.dx > 30 && Math.abs(g.dy) < 20,
+      onStartShouldSetPanResponder: (_, g) => g.x0 < 40,
+      onMoveShouldSetPanResponder: (_, g) => g.x0 < 40 && g.dx > 20 && Math.abs(g.dy) < 30,
       onPanResponderRelease: (_, g) => {
-        if (g.dx > 80) onBack();
+        if (g.dx > 60) onBack();
       },
     })
   ).current;
@@ -48,38 +49,17 @@ async function fetchUpcoming(slug: string, teamId: string): Promise<Match[]> {
     const { at, data } = JSON.parse(cached);
     if (Date.now() - at < 6 * 60 * 60_000) return data;
   }
-  const out: Match[] = [];
-  const today = new Date();
-  const dates: string[] = [];
-  for (let i = 0; i < 90; i++) {
-    const d = new Date(today);
-    d.setDate(d.getDate() + i);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    dates.push(`${yyyy}${mm}${dd}`);
+  try {
+    const res = await fetch(teamScheduleUrl(slug, teamId));
+    if (!res.ok) return [];
+    const json = await res.json();
+    const all = parseSchedule(json, teamId);
+    const upcoming = all.filter((m) => m.state === "scheduled" || m.state === "live" || new Date(m.date) > new Date());
+    await AsyncStorage.setItem(key, JSON.stringify({ at: Date.now(), data: upcoming }));
+    return upcoming;
+  } catch {
+    return [];
   }
-  const results = await Promise.all(
-    dates.map(async (dateStr) => {
-      try {
-        const res = await fetch(`${scoreboardUrl(slug)}?dates=${dateStr}`);
-        if (!res.ok) return [];
-        const json = await res.json();
-        return parseBoard(json);
-      } catch {
-        return [];
-      }
-    })
-  );
-  for (const matches of results) {
-    for (const m of matches) {
-      if ((m.home.id === teamId || m.away.id === teamId) && (m.state === "scheduled" || m.state === "live")) {
-        out.push(m);
-      }
-    }
-  }
-  await AsyncStorage.setItem(key, JSON.stringify({ at: Date.now(), data: out }));
-  return out;
 }
 
 function TeamDetail({ row, league, onBack }: { row: TableRow; league: League; onBack: () => void }) {
@@ -151,13 +131,13 @@ function TeamDetail({ row, league, onBack }: { row: TableRow; league: League; on
             <Text className="text-[18px] font-semibold">{row.form.join(" ")}</Text>
           </View>
         ) : null}
-        <SectionTitle>Upcoming fixtures</SectionTitle>
+        <SectionTitle>Fixtures</SectionTitle>
         {loadingFixtures ? (
           <Text className="text-muted-foreground">Loading…</Text>
         ) : fixtures.length > 0 ? (
           fixtures.map((m) => <MatchRow key={m.id} match={m} />)
         ) : (
-          <Text className="text-muted-foreground">No upcoming fixtures.</Text>
+          <Text className="text-muted-foreground">No fixtures available.</Text>
         )}
       </ScrollView>
     </View>
