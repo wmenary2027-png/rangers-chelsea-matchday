@@ -7,7 +7,7 @@ import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
 import { useLayoutEffect } from "react";
-import { Platform } from "react-native";
+import { Modal, Platform, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { LovableApiGate } from "../components/lovable-api-gate";
@@ -18,11 +18,14 @@ import { LovableSimulatorGuard } from "../components/lovable-simulator-guard";
 import { MatchAlerts } from "../components/match/MatchAlerts";
 import { platformStackOptions } from "../components/native/stackOptions";
 import { OSBridge } from "../components/os/OSBridge";
+import { Button } from "../components/ui/Button";
 import { ExpandHost } from "../components/ui/ExpandCard";
+import { Text } from "../components/ui/Text";
+import { ToastHost } from "../components/ui/Toast";
 import { ClubProvider } from "../lib/club";
+import { setDeviceMode, useDevice } from "../lib/device";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
 import { navigationThemes, useAppColorScheme } from "../lib/theme";
-import { ToastHost } from "../components/ui/Toast";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
 declare const document: {
@@ -31,23 +34,18 @@ declare const document: {
 
 const userInterfaceStyle = Constants.expoConfig?.userInterfaceStyle ?? "light";
 
-// A screen opened directly by a reload gets the home screen under it, so back works.
-// Resolved from existing routes: an anchor naming a missing route throws on launch.
 const homeRoutes =
   __DEV__ && isEmbeddedWeb
     ? require.context("./", true, /^\.\/(?:(?:\([^/]+\)\/)?index|\([^/]+\)\/_layout)\.[jt]sx?$/)
     : null;
 
-/** Returns the route name of the app's home screen, or undefined when there is no single one. */
 function findHomeRoute(routeFiles: string[]): string | undefined {
   const groups = routeFiles
     .filter((file) => /\/index\.[jt]sx?$/.test(file))
     .map((file) => /^\.\/(\([^/]+\))\//.exec(file)?.[1]);
   if (groups.includes(undefined)) return "index";
   if (groups.length !== 1) return undefined;
-  // A group without its own _layout names its home route "(group)/index".
   const group = groups[0];
-  // Expo Router splits an array group such as "(home,search)" into routes named per member.
   if (group?.includes(",")) return undefined;
   return routeFiles.some((file) => file.startsWith(`./${group}/_layout.`)) ? group : `${group}/index`;
 }
@@ -62,24 +60,21 @@ export default function RootLayout() {
   const scheme = useAppColorScheme();
   const entranceReady = useEntranceReady();
   const [fontsLoaded, fontsFailed] = useFonts({ BarlowCondensed_600SemiBold, BarlowCondensed_700Bold });
+  const { asking } = useDevice();
 
   useLayoutEffect(() => {
-    // Native applies app.json's userInterfaceStyle itself; on web nothing reads it, so seed NativeWind's store.
     if (Platform.OS !== "web") return;
     colorScheme.set(userInterfaceStyle === "automatic" ? "system" : userInterfaceStyle);
   }, []);
 
   useLayoutEffect(() => {
-    // NativeWind's web store follows the OS while unpinned but only toggles <html>'s `dark` class from set().
     if (Platform.OS !== "web") return;
     document.documentElement.classList.toggle("dark", scheme === "dark");
   }, [scheme]);
 
-  // A few milliseconds on Android and web, while storage answers which screens have had their entrance.
   if (!entranceReady || (!fontsLoaded && !fontsFailed)) return null;
 
   return (
-    // Native gesture components need this root, and Expo Router does not provide it.
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <LovablePreviewErrorReporter>
@@ -91,31 +86,51 @@ export default function RootLayout() {
                 <OSBridge />
                 <StatusBar style="auto" />
                 <ClubProvider>
-                <MatchAlerts />
-                <ExpandHost>
-                  <LovableApiGate>
-                  <Stack
-                    screenOptions={{
-                      headerShown: false,
-                      headerBackTitle: "Back",
-                      headerShadowVisible: false,
-                      ...platformStackOptions,
-                    }}
-                  >
-                    <Stack.Screen name="match/[club]/[id]" options={{ headerShown: true, title: "Match" }} />
-                    <Stack.Screen name="player/[club]/[id]" options={{ headerShown: true, title: "Player" }} />
-                    <Stack.Screen name="watch/[id]" options={{ headerShown: true, title: "Highlights" }} />
-                    <Stack.Screen name="alerts" options={{ headerShown: true, title: "Alerts" }} />
-                    <Stack.Screen name="team/[id]" options={{ headerShown: true, title: "Team" }} />
-                    <Stack.Screen name="transfers/[club]" options={{ headerShown: true, title: "Transfers" }} />
-                    <Stack.Screen name="classics/[club]" options={{ headerShown: true, title: "Classics" }} />
-                    <Stack.Screen name="live/[category]" options={{ headerShown: true, title: "Channels" }} />
-                    <Stack.Screen name="live/play/[id]" options={{ headerShown: true, title: "Live" }} />
-                  </Stack>
-                  </LovableApiGate>
-                </ExpandHost>
+                  <MatchAlerts />
+                  <ExpandHost>
+                    <LovableApiGate>
+                      <Stack
+                        screenOptions={{
+                          headerShown: false,
+                          headerBackTitle: "Back",
+                          headerShadowVisible: false,
+                          ...platformStackOptions,
+                        }}
+                      >
+                        <Stack.Screen name="match/[club]/[id]" options={{ headerShown: true, title: "Match" }} />
+                        <Stack.Screen name="player/[club]/[id]" options={{ headerShown: true, title: "Player" }} />
+                        <Stack.Screen name="watch/[id]" options={{ headerShown: true, title: "Highlights" }} />
+                        <Stack.Screen name="alerts" options={{ headerShown: true, title: "Alerts" }} />
+                        <Stack.Screen name="team/[id]" options={{ headerShown: true, title: "Team" }} />
+                        <Stack.Screen name="transfers/[club]" options={{ headerShown: true, title: "Transfers" }} />
+                        <Stack.Screen name="classics/[club]" options={{ headerShown: true, title: "Classics" }} />
+                        <Stack.Screen name="live/[category]" options={{ headerShown: true, title: "Channels" }} />
+                        <Stack.Screen name="live/play/[id]" options={{ headerShown: true, title: "Live" }} />
+                      </Stack>
+                    </LovableApiGate>
+                  </ExpandHost>
                 </ClubProvider>
                 <ToastHost />
+
+                {/* First launch device selector */}
+                <Modal visible={asking} transparent animationType="fade">
+                  <View className="flex-1 items-center justify-center bg-black/80 px-6">
+                    <View className="w-full max-w-md rounded-2xl bg-card p-6 border border-border gap-4">
+                      <Text className="text-2xl font-bold text-foreground text-center">Choose Layout</Text>
+                      <Text className="text-muted-foreground text-center text-base">
+                        Choose how you want to use the app on this device. You can change this anytime in settings.
+                      </Text>
+                      <View className="gap-3 pt-2">
+                        <Button onPress={() => setDeviceMode("tv")}>
+                          TV & Fire Stick (Remote & Widescreen)
+                        </Button>
+                        <Button variant="tinted" onPress={() => setDeviceMode("phone")}>
+                          Phone (Portrait)
+                        </Button>
+                      </View>
+                    </View>
+                  </View>
+                </Modal>
               </ThemeProvider>
             </LovableSimulatorGuard>
           </LovablePreviewSafeArea>
