@@ -20,6 +20,10 @@ jobs:
       - name: Install Expo CLI
         run: npm install -g eas-cli
 
+      - name: Install dependencies
+        working-directory: expo
+        run: npm install --legacy-peer-deps || npm install
+
       - name: Build Android APK with EAS
         working-directory: expo
         env:
@@ -30,13 +34,10 @@ jobs:
             echo "EXPO_TOKEN is not set."
             exit 1
           fi
-          # Initialise project if needed
           if ! grep -q projectId app.json; then
             eas init --non-interactive || true
           fi
-          # Start the build and wait for it to finish
           eas build --platform android --profile preview --non-interactive --wait
-          # Download the latest finished APK
           mkdir -p apk
           eas build:list --platform android --status finished --limit 1 --json > build.json
           BUILD_ID=$(jq -r '.[0].id // empty' build.json)
