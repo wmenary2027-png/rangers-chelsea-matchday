@@ -34,8 +34,9 @@ jobs:
             echo "EXPO_TOKEN is not set."
             exit 1
           fi
+          # Create / link the Expo project non-interactively
           if ! grep -q projectId app.json; then
-            eas init --non-interactive || true
+            eas init --account wm202s-team --non-interactive --force || true
           fi
           eas build --platform android --profile preview --non-interactive --wait
           mkdir -p apk
