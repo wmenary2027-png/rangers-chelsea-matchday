@@ -1,6 +1,7 @@
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack, useLocalSearchParams, router } from "expo-router";
 import { useCallback, useState } from "react";
-import { Linking, View } from "react-native";
+import { Linking, View, Modal, FlatList, Pressable } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { LivePlayer } from "@/components/live/LivePlayer";
 import { Button } from "@/components/ui/Button";
@@ -9,7 +10,23 @@ import { useTvMode } from "@/lib/device";
 import { readable } from "@/lib/layout";
 import { usePlayerSettings } from "@/lib/playerSettings";
 import { useXtream } from "@/lib/useXtream";
-import { streamUrl } from "@/lib/xtream";
+import { streamUrl, type Channel } from "@/lib/xtream";
+
+const FAVOURITES_KEY = "live-favourites";
+
+async function isFavourite(id: string): Promise<boolean> {
+  const raw = await AsyncStorage.getItem(FAVOURITES_KEY);
+  const list: string[] = raw ? JSON.parse(raw) : [];
+  return list.includes(id);
+}
+
+async function toggleFavourite(id: string): Promise<boolean> {
+  const raw = await AsyncStorage.getItem(FAVOURITES_KEY);
+  const list: string[] = raw ? JSON.parse(raw) : [];
+  const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+  await AsyncStorage.setItem(FAVOURITES_KEY, JSON.stringify(next));
+  return next.includes(id);
+}
 
 /** One channel from the user's provider, playing in the app. */
 export default function PlayScreen() {
@@ -19,6 +36,8 @@ export default function PlayScreen() {
   const [form, setForm] = useState<"m3u8" | "ts">(preferredForm);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [selectorOpen, setSelectorOpen] = useState(false);
+  const [fav, setFav] = useState(false);
   const onFailed = useCallback(() => setFailed(true), []);
   const isTv = useTvMode();
 
@@ -28,7 +47,6 @@ export default function PlayScreen() {
 
   const openExternal = () => {
     if (!uri) return;
-    // Try common external player intents, then fall back to the raw URL.
     const intents = [
       `intent:${uri}#Intent;package=org.videolan.vlc;scheme=http;end`,
       `intent:${uri}#Intent;package=com.mxtech.videoplayer.ad;scheme=http;end`,
@@ -42,6 +60,39 @@ export default function PlayScreen() {
     tryNext(0);
   };
 
+  const onToggleFav = async () => {
+    if (!id) return;
+    const next = await toggleFavourite(id);
+    setFav(next);
+  };
+
+  const onSelectChannel = (ch: Channel) => {
+    setSelectorOpen(false);
+    router.replace({ pathname: "/live/play/[id]", params: { id: ch.id, name: ch.name } });
+  };
+
+  const selector = (
+    <Modal visible={selectorOpen} transparent animationType="slide" onRequestClose={() => setSelectorOpen(false)}>
+      <View className="flex-1 bg-black/70 justify-end">
+        <View className="bg-background rounded-t-2xl max-h-[70%]">
+          <View className="flex-row items-center justify-between px-4 py-3 border-b border-border">
+            <Text className="text-lg font-semibold">Change channel</Text>
+            <Button variant="tinted" onPress={() => setSelectorOpen(false)}>Close</Button>
+          </View>
+          <FlatList
+            data={channels ?? []}
+            keyExtractor={(c) => c.id}
+            renderItem={({ item }) => (
+              <Pressable onPress={() => onSelectChannel(item)} className="px-4 py-3 border-b border-border active:bg-secondary">
+                <Text className={item.id === id ? "text-primary font-semibold" : ""}>{item.name}</Text>
+              </Pressable>
+            )}
+          />
+        </View>
+      </View>
+    </Modal>
+  );
+
   if (isTv) {
     return (
       <View className="flex-1 bg-black">
@@ -53,11 +104,11 @@ export default function PlayScreen() {
             <Text className="text-white text-xl">Loading channel...</Text>
           </View>
         )}
-        {externalPlayer && uri ? (
-          <View className="absolute bottom-6 left-0 right-0 items-center">
-            <Button onPress={openExternal}>Open in external player</Button>
-          </View>
-        ) : null}
+        <View className="absolute bottom-6 left-0 right-0 items-center gap-2">
+          <Button onPress={() => setSelectorOpen(true)}>Channels</Button>
+          {externalPlayer && uri ? <Button variant="tinted" onPress={openExternal}>Open in external player</Button> : null}
+        </View>
+        {selector}
       </View>
     );
   }
@@ -73,6 +124,10 @@ export default function PlayScreen() {
         )}
         <View className="gap-item px-margin pt-inset">
           <Text className="text-[22px] font-semibold leading-[28px]">{name || "Live channel"}</Text>
+          <View className="flex-row gap-2">
+            <Button variant="tinted" onPress={() => setSelectorOpen(true)}>Channels</Button>
+            <Button variant={fav ? "default" : "tinted"} onPress={onToggleFav}>{fav ? "Favourited" : "Favourite"}</Button>
+          </View>
           {externalPlayer && uri ? (
             <Button variant="tinted" onPress={openExternal}>
               Open in VLC / MX Player
@@ -111,6 +166,7 @@ export default function PlayScreen() {
           ) : null}
         </View>
       </View>
+      {selector}
     </View>
   );
 }

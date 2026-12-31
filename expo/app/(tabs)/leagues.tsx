@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { FlatList, View, ScrollView, PanResponder, Platform } from "react-native";
+import { FlatList, View, ScrollView, PanResponder, Platform, TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "@/components/ui/Pressable";
 
@@ -224,6 +224,11 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
 export default function LeaguesTab() {
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<League | null>(null);
+  const [query, setQuery] = useState("");
+
+  const filtered = leagues.filter((l) =>
+    l.name.toLowerCase().includes(query.toLowerCase()) || l.country.toLowerCase().includes(query.toLowerCase())
+  );
 
   if (selected) {
     return <LeagueDetail league={selected} onBack={() => setSelected(null)} />;
@@ -238,9 +243,18 @@ export default function LeaguesTab() {
         <Text className="px-margin pb-2 text-[13px] text-muted-foreground">
           Worldwide leagues and today's matches. Rangers & Chelsea stay on the Matches tab.
         </Text>
+        <View className="px-margin pb-2">
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search leagues"
+            className="bg-secondary rounded-lg px-3 py-2 text-[16px]"
+            placeholderTextColor="#888"
+          />
+        </View>
       </View>
       <FlatList
-        data={leagues}
+        data={filtered}
         keyExtractor={(item) => item.slug}
         renderItem={({ item }) => (
           <Pressable

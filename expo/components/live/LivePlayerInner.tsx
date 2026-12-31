@@ -17,7 +17,6 @@ export function LivePlayerInner({
 }) {
   const settings = usePlayerSettings();
   const player = useVideoPlayer({ uri, contentType: form === "m3u8" ? "hls" : "auto" }, (p) => {
-    // Hardware decode preference is best-effort; expo-video uses platform defaults.
     if (!settings.hardwareDecode) {
       // No direct JS flag in all versions; leave as default if unsupported.
     }
@@ -35,7 +34,7 @@ export function LivePlayerInner({
         contentFit={settings.contentFit}
         nativeControls
         fullscreenOptions={{ enable: true }}
-        allowsPictureInPicture={false}
+        allowsPictureInPicture
       />
       {status === "loading" ? (
         <View pointerEvents="none" className="absolute inset-0 items-center justify-center">

@@ -9,6 +9,15 @@ import { setDeviceMode, useDevice } from "@/lib/device";
 import { setPlayerSettings, usePlayerSettings, type ContentFit, type StreamForm } from "@/lib/playerSettings";
 import { checkForUpdate, downloadAndInstall, openUpdate, type UpdateInfo } from "@/lib/updates";
 
+const WHATS_NEW = [
+  "Favourites for Live TV channels",
+  "Channel selector while watching",
+  "League search",
+  "Picture-in-picture for Live TV",
+  "Swipe left to go back in leagues",
+  "Teams in league tables are now clickable",
+];
+
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <View className="gap-2 py-3 border-b border-border">
@@ -26,6 +35,7 @@ export default function SettingsScreen() {
   const [installing, setInstalling] = useState(false);
   const [info, setInfo] = useState<UpdateInfo | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [showWhatsNew, setShowWhatsNew] = useState(false);
 
   const onCheck = async () => {
     setChecking(true);
@@ -33,6 +43,7 @@ export default function SettingsScreen() {
     const result = await checkForUpdate();
     setInfo(result);
     setChecking(false);
+    if (result.hasUpdate) setShowWhatsNew(true);
   };
 
   const onInstall = async () => {
@@ -85,6 +96,14 @@ export default function SettingsScreen() {
                   <Button variant="tinted" onPress={() => openUpdate(info.url)}>
                     Open release page
                   </Button>
+                  {showWhatsNew ? (
+                    <View className="mt-2 p-3 bg-secondary rounded-lg">
+                      <Text className="font-semibold mb-1">What's new</Text>
+                      {WHATS_NEW.map((item) => (
+                        <Text key={item} className="text-sm text-muted-foreground">• {item}</Text>
+                      ))}
+                    </View>
+                  ) : null}
                 </>
               ) : null}
               {status ? <Text className="text-sm text-muted-foreground">{status}</Text> : null}
