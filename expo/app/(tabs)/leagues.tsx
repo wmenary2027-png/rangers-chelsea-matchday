@@ -6,8 +6,8 @@ import { Pressable } from "@/components/ui/Pressable";
 import { SectionTitle } from "@/components/match/ClubScreen";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
-import { leagues, type League, scoreboardUrl, standingsUrl } from "@/lib/leagues";
-import { parseBoard, parseTable, type Match, type TableRow } from "@/lib/football";
+import { leagues, type League, scoreboardUrl, standingsUrl, teamScheduleUrl } from "@/lib/leagues";
+import { parseBoard, parseSchedule, parseTable, type Match, type TableRow } from "@/lib/football";
 import { fonts } from "@/lib/theme";
 import { readable } from "@/lib/layout";
 
@@ -16,7 +16,7 @@ function MatchRow({ match }: { match: Match }) {
   const away = match.away.name;
   const score = match.state === "finished" || match.state === "live"
     ? `${match.home.score ?? ""} – ${match.away.score ?? ""}`
-    : new Date(match.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    : new Date(match.date).toLocaleDateString([], { day: "numeric", month: "short" }) + " " + new Date(match.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   return (
     <View className="min-h-[48px] flex-row items-center px-margin py-2 border-b border-border">
       <Text numberOfLines={1} className="flex-1 text-[15px]">{home}</Text>
@@ -38,13 +38,32 @@ function useSwipeBack(onBack: () => void) {
   return Platform.OS === "web" ? {} : pan.panHandlers;
 }
 
-function TeamDetail({ row, matches, onBack }: { row: TableRow; matches: Match[]; onBack: () => void }) {
+function TeamDetail({ row, league, onBack }: { row: TableRow; league: League; onBack: () => void }) {
   const gd = Number(row.goalDifference);
   const gdText = gd > 0 ? `+${gd}` : String(gd);
   const swipe = useSwipeBack(onBack);
-  const teamMatches = matches.filter(
-    (m) => m.home.id === row.teamId || m.away.id === row.teamId
-  );
+  const [fixtures, setFixtures] = useState<Match[]>([]);
+  const [loadingFixtures, setLoadingFixtures] = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch(teamScheduleUrl(league.slug, row.teamId));
+        if (res.ok) {
+          const json = await res.json();
+          const all = parseSchedule(json, row.teamId);
+          const upcoming = all.filter((m) => m.state === "scheduled" || m.state === "live");
+          setFixtures(upcoming);
+        }
+      } catch {
+        // ignore
+      } finally {
+        setLoadingFixtures(false);
+      }
+    };
+    void load();
+  }, [league.slug, row.teamId]);
+
   return (
     <View className="flex-1 bg-background" {...swipe}>
       <View className="px-margin pt-4 pb-2">
@@ -97,11 +116,13 @@ function TeamDetail({ row, matches, onBack }: { row: TableRow; matches: Match[];
             <Text className="text-[18px] font-semibold">{row.form.join(" ")}</Text>
           </View>
         ) : null}
-        <SectionTitle>Today's fixtures</SectionTitle>
-        {teamMatches.length > 0 ? (
-          teamMatches.map((m) => <MatchRow key={m.id} match={m} />)
+        <SectionTitle>Upcoming fixtures</SectionTitle>
+        {loadingFixtures ? (
+          <Text className="text-muted-foreground">Loading…</Text>
+        ) : fixtures.length > 0 ? (
+          fixtures.map((m) => <MatchRow key={m.id} match={m} />)
         ) : (
-          <Text className="text-muted-foreground">No fixtures today.</Text>
+          <Text className="text-muted-foreground">No upcoming fixtures.</Text>
         )}
       </ScrollView>
     </View>
@@ -162,7 +183,7 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
   }, [league.slug]);
 
   if (selectedTeam) {
-    return <TeamDetail row={selectedTeam} matches={matches ?? []} onBack={() => setSelectedTeam(null)} />;
+    return <TeamDetail row={selectedTeam} league={league} onBack={() => setSelectedTeam(null)} />;
   }
 
   return (

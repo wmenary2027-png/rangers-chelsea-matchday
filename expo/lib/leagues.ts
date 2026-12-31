@@ -32,3 +32,7 @@ export function scoreboardUrl(slug: string): string {
 export function standingsUrl(slug: string): string {
   return `https://site.api.espn.com/apis/v2/sports/soccer/${slug}/standings`;
 }
+
+export function teamScheduleUrl(slug: string, teamId: string): string {
+  return `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/teams/${teamId}/schedule`;
+}
