@@ -23,13 +23,12 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
       },
     });
 
-    // 404 means the repo has no published releases yet.
     if (res.status === 404) {
       return {
         current,
         hasUpdate: false,
         url: RELEASES_URL,
-        message: `No releases published yet. You're on ${current}. Open the releases page to publish or check later.`,
+        message: `No releases found. You're on ${current}. Create a release with a tag higher than ${current} (e.g. v1.0.1).`,
       };
     }
 
@@ -38,13 +37,15 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
         current,
         hasUpdate: false,
         url: RELEASES_URL,
-        message: "Couldn't check for updates right now. You can open the releases page manually.",
+        message: "Couldn't check for updates right now. Open the releases page manually.",
       };
     }
 
     const data = (await res.json()) as { tag_name?: string; name?: string; html_url?: string };
-    const latest = (data.tag_name ?? data.name ?? "").replace(/^v/i, "");
-    const hasUpdate = latest && compareVersions(latest, current) > 0;
+    const raw = data.tag_name ?? data.name ?? "";
+    // Accept tags like "1.03", "v1.0.1", "1.0.1", "wm" etc. Pull out the numeric part.
+    const latest = raw.replace(/^v/i, "").trim();
+    const hasUpdate = latest && isNewer(latest, current);
     return {
       current,
       latest: latest || undefined,
@@ -52,7 +53,7 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
       url: data.html_url || RELEASES_URL,
       message: hasUpdate
         ? `Update available: ${latest} (you have ${current}).`
-        : `You're on the latest version (${current}).`,
+        : `You're on the latest version (${current}). Latest release tag is "${raw}".`,
     };
   } catch {
     return {
@@ -64,17 +65,26 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
   }
 }
 
-function compareVersions(a: string, b: string): number {
-  const pa = a.split(".").map((n) => parseInt(n, 10) || 0);
-  const pb = b.split(".").map((n) => parseInt(n, 10) || 0);
+/** True when a looks newer than b. Handles "1.03" vs "1.0.0" and "v1.0.1". */
+function isNewer(a: string, b: string): boolean {
+  const pa = normalize(a);
+  const pb = normalize(b);
   const len = Math.max(pa.length, pb.length);
   for (let i = 0; i < len; i++) {
     const da = pa[i] ?? 0;
     const db = pb[i] ?? 0;
-    if (da > db) return 1;
-    if (da < db) return -1;
+    if (da > db) return true;
+    if (da < db) return false;
   }
-  return 0;
+  return false;
+}
+
+function normalize(v: string): number[] {
+  return v
+    .replace(/[^0-9.]/g, "")
+    .split(".")
+    .filter(Boolean)
+    .map((n) => parseInt(n, 10) || 0);
 }
 
 export function openUpdate(url: string) {
