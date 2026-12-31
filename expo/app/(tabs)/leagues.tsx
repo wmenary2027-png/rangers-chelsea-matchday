@@ -52,19 +52,9 @@ async function fetchUpcoming(slug: string, teamId: string): Promise<Match[]> {
     if (Date.now() - at < 6 * 60 * 60_000) return data;
   }
   const out: Match[] = [];
-  try {
-    const res = await fetch(teamScheduleUrl(slug, teamId));
-    if (res.ok) {
-      const json = await res.json();
-      const all = parseSchedule(json, teamId);
-      out.push(...all);
-    }
-  } catch {
-    // ignore
-  }
   const today = new Date();
   const dates: string[] = [];
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 60; i++) {
     const d = new Date(today);
     d.setDate(d.getDate() + i);
     const yyyy = d.getFullYear();
@@ -86,7 +76,7 @@ async function fetchUpcoming(slug: string, teamId: string): Promise<Match[]> {
   );
   for (const matches of results) {
     for (const m of matches) {
-      if ((m.home.id === teamId || m.away.id === teamId) && !out.find((x) => x.id === m.id)) {
+      if ((m.home.id === teamId || m.away.id === teamId) && (m.state === "scheduled" || m.state === "live" || new Date(m.date) > today)) {
         out.push(m);
       }
     }
@@ -168,13 +158,13 @@ function TeamDetail({ row, league, onBack }: { row: TableRow; league: League; on
             <Text className="text-[18px] font-semibold">{row.form.join(" ")}</Text>
           </View>
         ) : null}
-        <SectionTitle>Fixtures</SectionTitle>
+        <SectionTitle>Upcoming fixtures</SectionTitle>
         {loadingFixtures ? (
           <Text className="text-muted-foreground">Loading…</Text>
         ) : fixtures.length > 0 ? (
           fixtures.map((m) => <MatchRow key={m.id} match={m} />)
         ) : (
-          <Text className="text-muted-foreground">No fixtures available.</Text>
+          <Text className="text-muted-foreground">No upcoming fixtures.</Text>
         )}
       </ScrollView>
     </View>
