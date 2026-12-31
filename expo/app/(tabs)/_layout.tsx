@@ -16,7 +16,6 @@ export default function TabsLayout() {
   const segments = useSegments();
   const currentTab = segments[1] || "index";
 
-  // Phone layout: native bottom tabs
   if (!isTv) {
     return (
       <NativeTabs {...platform} tintColor={accent} indicatorColor={accentTint} labelVisibilityMode="labeled">
@@ -30,7 +29,6 @@ export default function TabsLayout() {
     );
   }
 
-  // TV / Fire Stick layout: vertical left rail
   return (
     <View className="flex-1 flex-row bg-background">
       <View className="w-56 bg-card/80 border-r border-border p-4 justify-between">
@@ -51,12 +49,14 @@ export default function TabsLayout() {
             );
           })}
         </View>
-        <Pressable
-          onPress={() => setDeviceMode("phone")}
-          className="p-3.5 rounded-xl bg-secondary"
-        >
-          <Text className="text-base font-semibold text-foreground text-center">Switch to Phone</Text>
-        </Pressable>
+        <View className="gap-2">
+          <Pressable onPress={() => router.push("/settings")} className="p-3.5 rounded-xl bg-secondary">
+            <Text className="text-base font-semibold text-foreground text-center">Settings</Text>
+          </Pressable>
+          <Pressable onPress={() => setDeviceMode("phone")} className="p-3.5 rounded-xl bg-secondary">
+            <Text className="text-base font-semibold text-foreground text-center">Switch to Phone</Text>
+          </Pressable>
+        </View>
       </View>
       <View className="flex-1">
         <Slot />

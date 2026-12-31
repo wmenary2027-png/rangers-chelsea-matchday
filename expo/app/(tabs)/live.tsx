@@ -6,7 +6,7 @@ import { Pressable } from "@/components/ui/Pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTabBarClearance } from "@/components/floating-tab-bar";
-import { ChannelRow } from "@/components/live/ChannelRow";
+import { ChannelCard } from "@/components/live/ChannelCard";
 import { SectionTitle } from "@/components/match/ClubScreen";
 import { RowSkeleton } from "@/components/match/MatchRow";
 import { Button } from "@/components/ui/Button";
@@ -21,6 +21,7 @@ import { channelsFor } from "@/lib/tv";
 import { useTv } from "@/lib/useCached";
 import { reloadChannels, signInToProvider, signOutOfProvider, useXtream } from "@/lib/useXtream";
 import { carrying, type Category, type Channel, fromLink, normalServer, searchChannels, unprotected } from "@/lib/xtream";
+import { useTvMode } from "@/lib/device";
 
 type Line =
   | { kind: "title"; id: string; text: string }
@@ -30,7 +31,6 @@ type Line =
 
 const DAY = 24 * 60 * 60_000;
 
-/** The club's match being played, or its next one when that is within a day. */
 function soon(live: Match | undefined, fixtures: Match[]): Match | undefined {
   if (live) return live;
   const next = fixtures.find((m) => m.state === "scheduled");
@@ -50,7 +50,6 @@ function SignIn({ busy, error }: { busy: boolean; error?: string }) {
   const [server, setServer] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  // Pasting a whole playlist link fills in all three.
   const onServer = (said: string) => {
     const filled = fromLink(said);
     if (filled.server && filled.username && filled.password) {
@@ -117,7 +116,9 @@ export default function LiveTab() {
   const rangers = useClubData("rangers");
   const chelsea = useClubData("chelsea");
   const [typed, setTyped] = useState("");
+  const isTv = useTvMode();
   const bottom = Platform.OS === "web" ? clearance : insets.bottom + (Platform.OS === "ios" ? 64 : 0);
+  const numColumns = isTv ? 4 : 2;
 
   const lines = useMemo(() => {
     const out: Line[] = [];
@@ -151,9 +152,14 @@ export default function LiveTab() {
   const ends = tv.expires ? `Subscription runs to ${new Date(tv.expires).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.` : undefined;
   const header = (
     <View style={readable}>
-      <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 40 }} className="px-margin">
-        Live
-      </Text>
+      <View className="flex-row items-center justify-between px-margin">
+        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 40 }}>
+          Live
+        </Text>
+        <Pressable onPress={() => router.push("/settings")} className="p-2">
+          <Text className="text-primary font-semibold">Settings</Text>
+        </Pressable>
+      </View>
       {!tv.ready ? <RowSkeleton /> : null}
       {tv.ready && !tv.account ? <SignIn busy={tv.busy} error={tv.error} /> : null}
       {tv.account ? (
@@ -183,15 +189,24 @@ export default function LiveTab() {
         className="flex-1 bg-background"
         data={lines}
         keyExtractor={(line) => line.id}
+        numColumns={numColumns}
         keyboardShouldPersistTaps="handled"
-        renderItem={({ item }) => (
-          <View style={readable}>
-            {item.kind === "title" ? <SectionTitle>{item.text}</SectionTitle> : null}
-            {item.kind === "note" ? <Text className="px-margin text-[15px] leading-[20px] text-muted-foreground">{item.text}</Text> : null}
-            {item.kind === "channel" ? <ChannelRow channel={item.channel} /> : null}
-            {item.kind === "category" ? <CategoryRow category={item.category} /> : null}
-          </View>
-        )}
+        renderItem={({ item }) => {
+          if (item.kind === "channel") {
+            return (
+              <View style={{ flex: 1 / numColumns, paddingHorizontal: 4 }}>
+                <ChannelCard channel={item.channel} />
+              </View>
+            );
+          }
+          return (
+            <View style={[readable, { width: "100%" }]}>
+              {item.kind === "title" ? <SectionTitle>{item.text}</SectionTitle> : null}
+              {item.kind === "note" ? <Text className="px-margin text-[15px] leading-[20px] text-muted-foreground">{item.text}</Text> : null}
+              {item.kind === "category" ? <CategoryRow category={item.category} /> : null}
+            </View>
+          );
+        }}
         ListHeaderComponent={header}
         ListFooterComponent={
           tv.account ? (
