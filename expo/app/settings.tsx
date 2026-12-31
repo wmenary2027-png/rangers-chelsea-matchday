@@ -132,7 +132,7 @@ export default function SettingsScreen() {
         <Text className="text-2xl font-bold mt-6 mb-2">Live TV</Text>
 
         {tv.categories && tv.categories.length > 0 ? (
-          <Row label="Customize category visibility">
+          <Row label="Hidden categories">
             <Text className="text-xs text-muted-foreground mb-2">
               Tap to hide or show a category in the Live list.
             </Text>
