@@ -1,0 +1,20 @@
+name: Add Firebase
+
+on:
+  workflow_dispatch:
+
+jobs:
+  add-firebase:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: cd expo && bun add firebase
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add expo/package.json expo/bun.lock
+          git commit -m "Add firebase package" || echo "No changes"
+          git push
