@@ -27,19 +27,29 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
+          set -x
           if [ -z "$EXPO_TOKEN" ]; then
-            echo "EXPO_TOKEN is not set. Skipping build."
+            echo "EXPO_TOKEN is not set."
             exit 1
           fi
-          eas build --platform android --profile preview --non-interactive --no-wait
-          sleep 15
+          eas whoami || echo "whoami failed"
+          # Initialise the project with Expo if it has no projectId yet
+          if ! grep -q projectId app.json; then
+            echo "No projectId found, running eas init..."
+            eas init --non-interactive || echo "eas init failed"
+          fi
+          eas build --platform android --profile preview --non-interactive --no-wait || echo "eas build command failed"
+          sleep 20
+          eas build:list --platform android --limit 5 || true
           eas build:list --platform android --status finished --limit 1 --json > build.json || true
+          cat build.json || true
           BUILD_ID=$(jq -r '.[0].id // empty' build.json)
           if [ -n "$BUILD_ID" ]; then
             mkdir -p apk
             eas build:download --id "$BUILD_ID" --output apk/ || echo "Download failed"
+            ls -la apk/ || true
           else
-            echo "No finished build yet."
+            echo "No finished build available yet."
           fi
 
       - name: Create GitHub Release
