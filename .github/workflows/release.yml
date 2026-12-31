@@ -21,9 +21,7 @@ jobs:
         run: npm install -g eas-cli
 
       - name: Build Android APK with EAS
-        id: build
         working-directory: expo
-        continue-on-error: true
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
@@ -32,28 +30,24 @@ jobs:
             echo "EXPO_TOKEN is not set."
             exit 1
           fi
-          eas whoami || echo "whoami failed"
-          # Initialise the project with Expo if it has no projectId yet
+          # Initialise project if needed
           if ! grep -q projectId app.json; then
-            echo "No projectId found, running eas init..."
-            eas init --non-interactive || echo "eas init failed"
+            eas init --non-interactive || true
           fi
-          eas build --platform android --profile preview --non-interactive --no-wait || echo "eas build command failed"
-          sleep 20
-          eas build:list --platform android --limit 5 || true
-          eas build:list --platform android --status finished --limit 1 --json > build.json || true
-          cat build.json || true
+          # Start the build and wait for it to finish
+          eas build --platform android --profile preview --non-interactive --wait
+          # Download the latest finished APK
+          mkdir -p apk
+          eas build:list --platform android --status finished --limit 1 --json > build.json
           BUILD_ID=$(jq -r '.[0].id // empty' build.json)
-          if [ -n "$BUILD_ID" ]; then
-            mkdir -p apk
-            eas build:download --id "$BUILD_ID" --output apk/ || echo "Download failed"
-            ls -la apk/ || true
-          else
-            echo "No finished build available yet."
+          if [ -z "$BUILD_ID" ]; then
+            echo "No finished build found."
+            exit 1
           fi
+          eas build:download --id "$BUILD_ID" --output apk/
+          ls -la apk/
 
       - name: Create GitHub Release
-        if: always()
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
