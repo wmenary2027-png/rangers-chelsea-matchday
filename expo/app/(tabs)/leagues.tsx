@@ -43,20 +43,12 @@ function TeamDetail({ row, matches, onBack }: { row: TableRow; matches: Match[];
   const gdText = gd > 0 ? `+${gd}` : String(gd);
   const swipe = useSwipeBack(onBack);
   const teamMatches = matches.filter(
-    (m) => m.home.name === row.name || m.away.name === row.name
+    (m) => m.home.id === row.teamId || m.away.id === row.teamId
   );
   return (
     <View className="flex-1 bg-background" {...swipe}>
-      <View className="flex-row items-center px-margin pt-4 pb-2">
-        {Platform.OS === "web" ? (
-          <Pressable onPress={onBack} className="min-h-[44px] justify-center px-2">
-            <Text className="text-[17px] text-primary">Back</Text>
-          </Pressable>
-        ) : (
-          <View className="w-16" />
-        )}
-        <Text className="flex-1 text-center text-xl font-bold">{row.name}</Text>
-        <View className="w-16" />
+      <View className="px-margin pt-4 pb-2">
+        <Text className="text-center text-xl font-bold">{row.name}</Text>
       </View>
       <ScrollView className="flex-1 px-margin">
         <View className="gap-2 py-4">
@@ -105,11 +97,11 @@ function TeamDetail({ row, matches, onBack }: { row: TableRow; matches: Match[];
             <Text className="text-[18px] font-semibold">{row.form.join(" ")}</Text>
           </View>
         ) : null}
-        <SectionTitle>Fixtures</SectionTitle>
+        <SectionTitle>Today's fixtures</SectionTitle>
         {teamMatches.length > 0 ? (
           teamMatches.map((m) => <MatchRow key={m.id} match={m} />)
         ) : (
-          <Text className="text-muted-foreground">No fixtures available.</Text>
+          <Text className="text-muted-foreground">No fixtures today.</Text>
         )}
       </ScrollView>
     </View>
@@ -175,16 +167,8 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
 
   return (
     <View className="flex-1 bg-background" {...swipe}>
-      <View className="flex-row items-center px-margin pt-4 pb-2">
-        {Platform.OS === "web" ? (
-          <Pressable onPress={onBack} className="min-h-[44px] justify-center px-2">
-            <Text className="text-[17px] text-primary">Back</Text>
-          </Pressable>
-        ) : (
-          <View className="w-16" />
-        )}
-        <Text className="flex-1 text-center text-xl font-bold">{league.name}</Text>
-        <View className="w-16" />
+      <View className="px-margin pt-4 pb-2">
+        <Text className="text-center text-xl font-bold">{league.name}</Text>
       </View>
       {loading ? (
         <Text className="px-margin text-muted-foreground">Loading…</Text>
