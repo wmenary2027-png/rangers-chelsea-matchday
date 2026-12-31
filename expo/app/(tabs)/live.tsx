@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useMemo, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, View, ScrollView } from "react-native";
+import { KeyboardAvoidingView, Platform, View, ScrollView } from "react-native";
 import { Pressable } from "@/components/ui/Pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -115,15 +115,15 @@ function CategoryRow({ category }: { category: Category }) {
       accessibilityRole="button"
       accessibilityLabel={`${category.name}, ${category.count} channels`}
       onPress={() => router.push({ pathname: "/live/[category]", params: { category: category.id || "all", name: category.name } })}
-      className="min-h-[64px] flex-row items-center gap-3 px-margin py-3 border-b border-border active:bg-secondary"
+      className="min-h-[72px] flex-row items-center gap-4 px-margin py-4 border-b border-border active:bg-secondary"
     >
-      <Text numberOfLines={1} className="flex-1 text-[17px]">
+      <Text numberOfLines={1} className="flex-1 text-[18px]">
         {category.name}
       </Text>
-      <Text className="text-[15px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+      <Text className="text-[16px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
         {category.count}
       </Text>
-      <SymbolView {...symbolProps("chevron.right")} size={18} tintColor={c.mutedForeground} />
+      <SymbolView {...symbolProps("chevron.right")} size={20} tintColor={c.mutedForeground} />
     </Pressable>
   );
 }
@@ -220,7 +220,6 @@ export default function LiveTab() {
       >
         {header}
 
-        {/* Search results in grid */}
         {searchResults ? (
           <View>
             <SectionTitle>{searchResults.length ? `Channels (${searchResults.length})` : "No channel has that name"}</SectionTitle>
@@ -234,7 +233,6 @@ export default function LiveTab() {
           </View>
         ) : null}
 
-        {/* Match channels in grid */}
         {!searchResults && matchChannels.map((section) => (
           <View key={section.title}>
             <SectionTitle>{section.title}</SectionTitle>
@@ -249,12 +247,11 @@ export default function LiveTab() {
           </View>
         ))}
 
-        {/* Categories as full-width list */}
         {!searchResults && !hideChannels && tv.categories && tv.categories.length > 0 ? (
-          <View>
+          <View style={{ width: "100%" }}>
             <SectionTitle>All channels</SectionTitle>
             {tv.categories.map((cat) => (
-              <CategoryRow key={cat.id} category={cat} />
+              <CategoryRow key={cat.id || cat.name} category={cat} />
             ))}
           </View>
         ) : null}
