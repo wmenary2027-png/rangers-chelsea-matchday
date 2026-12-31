@@ -4,13 +4,13 @@ import { AppState } from "react-native";
 
 import { useToast } from "@/components/ui/Toast";
 import { type Alert, audible, lineUpsNews, matchNews, reminderPlan, wantedKind } from "@/lib/alerts";
+import { useTvMode } from "@/lib/device";
 import { type ClubData, type ClubKey, clubKeys, clubs, fetchMatchDetail, type Match } from "@/lib/football";
 import { success } from "@/lib/haptics";
 import type { NotificationEvent } from "@/lib/os/notifications";
 import { useClubData } from "@/lib/store";
 import { notifications, useAlertKinds, useAlertsWanted, useMuted } from "@/lib/useAlerts";
 import { pushActive, usePush } from "@/lib/usePush";
-import { useTvMode } from "@/lib/device";
 
 /** The match to watch for news: the one on now, the one just finished, or the next one. */
 function watched(data: ClubData | undefined, id?: string): Match | undefined {
@@ -23,10 +23,6 @@ function watched(data: ClubData | undefined, id?: string): Match | undefined {
 // News is only news if the last look at the match was moments ago.
 const RECENT_MS = 3 * 60_000;
 
-/**
- * Mounted once at the root. Keeps a reminder waiting for an hour before each match of the clubs switched on, and
- * says so when a goal goes in or the whistle blows: on screen while the app is open, as a notification when it is not.
- */
 function ActiveAlerts() {
   const wanted = useAlertsWanted();
   const muted = useMuted();
@@ -48,12 +44,10 @@ function ActiveAlerts() {
     plan.map((r) => ({ id: r.id, kind: "kickoff" as const, title: r.title, body: r.body, at: r.at, data: { club: r.club, matchId: r.matchId } })),
   );
   notifications.useSchedule(
-    // A moment from now, so the phone delivers it even as the app is being put away.
     news.map((n) => ({ id: n.id, kind: "score" as const, title: n.title, body: n.body, at: new Date(Date.now() + 2000), data: { club: n.club, matchId: n.matchId } })),
     { scope: "live" },
   );
 
-  // Said on screen while the app is open, as a notification when it is not and the server's own cannot arrive.
   const tell = (alert: Alert) => {
     if (told.current.has(alert.id) || !wantedKind(alert, kinds) || !audible(alert, muted)) return;
     told.current.add(alert.id);
@@ -80,7 +74,6 @@ function ActiveAlerts() {
     }
   }, [rangers, chelsea, wanted]);
 
-  // In the hour and a quarter before kick-off, looks every three minutes for the teams being named.
   const nextRangers = rangers?.fixtures.find((m) => m.state === "scheduled");
   const nextChelsea = chelsea?.fixtures.find((m) => m.state === "scheduled");
   const upcoming = useRef<Partial<Record<ClubKey, Match>>>({});
@@ -115,6 +108,7 @@ function ActiveAlerts() {
   return null;
 }
 
+/** Mounted once at the root. On TV mode, notifications stay completely off. */
 export function MatchAlerts() {
   const isTv = useTvMode();
   if (isTv) return null;
