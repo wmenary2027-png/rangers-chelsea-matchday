@@ -110,6 +110,7 @@ export default function RootLayout() {
                         <Stack.Screen name="classics/[club]" options={{ headerShown: true, title: "Classics" }} />
                         <Stack.Screen name="live/[category]" options={{ headerShown: true, title: "Channels" }} />
                         <Stack.Screen name="live/play/[id]" options={{ headerShown: true, title: "Live" }} />
+                        <Stack.Screen name="settings" options={{ headerShown: true, title: "Settings" }} />
                       </Stack>
                     </LovableApiGate>
                   </ExpandHost>
