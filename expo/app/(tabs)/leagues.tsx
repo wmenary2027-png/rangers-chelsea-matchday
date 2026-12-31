@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { FlatList, View, ScrollView } from "react-native";
+import { useState, useEffect, useRef } from "react";
+import { FlatList, View, ScrollView, PanResponder, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "@/components/ui/Pressable";
 
@@ -26,11 +26,24 @@ function MatchRow({ match }: { match: Match }) {
   );
 }
 
+function useSwipeBack(onBack: () => void) {
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => g.dx > 30 && Math.abs(g.dy) < 20,
+      onPanResponderRelease: (_, g) => {
+        if (g.dx > 80) onBack();
+      },
+    })
+  ).current;
+  return Platform.OS === "web" ? {} : pan.panHandlers;
+}
+
 function TeamDetail({ row, onBack }: { row: TableRow; onBack: () => void }) {
   const gd = Number(row.goalDifference);
   const gdText = gd > 0 ? `+${gd}` : String(gd);
+  const swipe = useSwipeBack(onBack);
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-background" {...swipe}>
       <View className="flex-row items-center px-margin pt-4 pb-2">
         <Pressable onPress={onBack} className="min-h-[44px] justify-center px-2">
           <Text className="text-[17px] text-primary">Back</Text>
@@ -107,6 +120,7 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedTeam, setSelectedTeam] = useState<TableRow | null>(null);
+  const swipe = useSwipeBack(onBack);
 
   const load = async () => {
     setLoading(true);
@@ -147,7 +161,7 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
   }
 
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-background" {...swipe}>
       <View className="flex-row items-center px-margin pt-4 pb-2">
         <Pressable onPress={onBack} className="min-h-[44px] justify-center px-2">
           <Text className="text-[17px] text-primary">Back</Text>
