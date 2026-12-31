@@ -30,10 +30,10 @@ function MatchRow({ match }: { match: Match }) {
 function useSwipeBack(onBack: () => void) {
   const pan = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: (_, g) => g.x0 < 40,
-      onMoveShouldSetPanResponder: (_, g) => g.x0 < 40 && g.dx > 20 && Math.abs(g.dy) < 30,
+      onStartShouldSetPanResponderCapture: (_, g) => g.x0 < 50,
+      onMoveShouldSetPanResponderCapture: (_, g) => g.x0 < 50 && g.dx > 10 && Math.abs(g.dy) < 40,
       onPanResponderRelease: (_, g) => {
-        if (g.dx > 60) onBack();
+        if (g.dx > 50) onBack();
       },
     })
   ).current;
