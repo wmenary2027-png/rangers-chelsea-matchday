@@ -30,10 +30,10 @@ function MatchRow({ match }: { match: Match }) {
 function useSwipeBack(onBack: () => void) {
   const pan = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponderCapture: (_, g) => g.x0 < 30,
-      onMoveShouldSetPanResponderCapture: (_, g) => g.x0 < 30 && g.dx > 20 && Math.abs(g.dy) < 30,
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, g) => g.x0 < 60 && g.dx > 15 && Math.abs(g.dy) < 25,
       onPanResponderRelease: (_, g) => {
-        if (g.dx > 60) onBack();
+        if (g.dx > 50) onBack();
       },
     })
   ).current;
@@ -49,17 +49,49 @@ async function fetchUpcoming(slug: string, teamId: string): Promise<Match[]> {
     const { at, data } = JSON.parse(cached);
     if (Date.now() - at < 6 * 60 * 60_000) return data;
   }
+  const out: Match[] = [];
   try {
     const res = await fetch(teamScheduleUrl(slug, teamId));
-    if (!res.ok) return [];
-    const json = await res.json();
-    const all = parseSchedule(json, teamId);
-    const upcoming = all.filter((m) => m.state === "scheduled" || m.state === "live" || new Date(m.date) > new Date());
-    await AsyncStorage.setItem(key, JSON.stringify({ at: Date.now(), data: upcoming }));
-    return upcoming;
+    if (res.ok) {
+      const json = await res.json();
+      const all = parseSchedule(json, teamId);
+      out.push(...all);
+    }
   } catch {
-    return [];
+    // ignore
   }
+  const today = new Date();
+  const dates: string[] = [];
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(today);
+    d.setDate(d.getDate() + i);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    dates.push(`${yyyy}${mm}${dd}`);
+  }
+  const results = await Promise.all(
+    dates.map(async (dateStr) => {
+      try {
+        const res = await fetch(`${scoreboardUrl(slug)}?dates=${dateStr}`);
+        if (!res.ok) return [];
+        const json = await res.json();
+        return parseBoard(json);
+      } catch {
+        return [];
+      }
+    })
+  );
+  for (const matches of results) {
+    for (const m of matches) {
+      if ((m.home.id === teamId || m.away.id === teamId) && !out.find((x) => x.id === m.id)) {
+        out.push(m);
+      }
+    }
+  }
+  out.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  await AsyncStorage.setItem(key, JSON.stringify({ at: Date.now(), data: out }));
+  return out;
 }
 
 function TeamDetail({ row, league, onBack }: { row: TableRow; league: League; onBack: () => void }) {
@@ -164,6 +196,7 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedTeam, setSelectedTeam] = useState<TableRow | null>(null);
+  const swipe = useSwipeBack(onBack);
   const insets = useSafeAreaInsets();
 
   const load = async () => {
@@ -205,7 +238,7 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
   }
 
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-background" {...swipe}>
       <View className="px-margin pb-2" style={{ paddingTop: insets.top + 12 }}>
         <Text className="text-center text-xl font-bold">{league.name}</Text>
       </View>
