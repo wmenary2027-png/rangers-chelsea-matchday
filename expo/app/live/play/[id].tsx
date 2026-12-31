@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useTvMode } from "@/lib/device";
 import { readable } from "@/lib/layout";
+import { usePlayerSettings } from "@/lib/playerSettings";
 import { useXtream } from "@/lib/useXtream";
 import { streamUrl } from "@/lib/xtream";
 
@@ -14,7 +15,8 @@ import { streamUrl } from "@/lib/xtream";
 export default function PlayScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const { account, ready } = useXtream();
-  const [form, setForm] = useState<"m3u8" | "ts">("m3u8");
+  const { preferredForm } = usePlayerSettings();
+  const [form, setForm] = useState<"m3u8" | "ts">(preferredForm);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const onFailed = useCallback(() => setFailed(true), []);
