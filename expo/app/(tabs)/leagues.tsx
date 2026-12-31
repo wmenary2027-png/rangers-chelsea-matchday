@@ -38,16 +38,23 @@ function useSwipeBack(onBack: () => void) {
   return Platform.OS === "web" ? {} : pan.panHandlers;
 }
 
-function TeamDetail({ row, onBack }: { row: TableRow; onBack: () => void }) {
+function TeamDetail({ row, matches, onBack }: { row: TableRow; matches: Match[]; onBack: () => void }) {
   const gd = Number(row.goalDifference);
   const gdText = gd > 0 ? `+${gd}` : String(gd);
   const swipe = useSwipeBack(onBack);
+  const teamMatches = matches.filter(
+    (m) => m.home.name === row.name || m.away.name === row.name
+  );
   return (
     <View className="flex-1 bg-background" {...swipe}>
       <View className="flex-row items-center px-margin pt-4 pb-2">
-        <Pressable onPress={onBack} className="min-h-[44px] justify-center px-2">
-          <Text className="text-[17px] text-primary">Back</Text>
-        </Pressable>
+        {Platform.OS === "web" ? (
+          <Pressable onPress={onBack} className="min-h-[44px] justify-center px-2">
+            <Text className="text-[17px] text-primary">Back</Text>
+          </Pressable>
+        ) : (
+          <View className="w-16" />
+        )}
         <Text className="flex-1 text-center text-xl font-bold">{row.name}</Text>
         <View className="w-16" />
       </View>
@@ -98,6 +105,12 @@ function TeamDetail({ row, onBack }: { row: TableRow; onBack: () => void }) {
             <Text className="text-[18px] font-semibold">{row.form.join(" ")}</Text>
           </View>
         ) : null}
+        <SectionTitle>Fixtures</SectionTitle>
+        {teamMatches.length > 0 ? (
+          teamMatches.map((m) => <MatchRow key={m.id} match={m} />)
+        ) : (
+          <Text className="text-muted-foreground">No fixtures available.</Text>
+        )}
       </ScrollView>
     </View>
   );
@@ -157,15 +170,19 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
   }, [league.slug]);
 
   if (selectedTeam) {
-    return <TeamDetail row={selectedTeam} onBack={() => setSelectedTeam(null)} />;
+    return <TeamDetail row={selectedTeam} matches={matches ?? []} onBack={() => setSelectedTeam(null)} />;
   }
 
   return (
     <View className="flex-1 bg-background" {...swipe}>
       <View className="flex-row items-center px-margin pt-4 pb-2">
-        <Pressable onPress={onBack} className="min-h-[44px] justify-center px-2">
-          <Text className="text-[17px] text-primary">Back</Text>
-        </Pressable>
+        {Platform.OS === "web" ? (
+          <Pressable onPress={onBack} className="min-h-[44px] justify-center px-2">
+            <Text className="text-[17px] text-primary">Back</Text>
+          </Pressable>
+        ) : (
+          <View className="w-16" />
+        )}
         <Text className="flex-1 text-center text-xl font-bold">{league.name}</Text>
         <View className="w-16" />
       </View>
