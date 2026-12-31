@@ -5,28 +5,6 @@ import { View } from "react-native";
 import { LivePlayer } from "@/components/live/LivePlayer";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
-import { readable } from "@/lib/layout";
-import { useXtream } from "@/lib/useXtream";
-import { streamUrl } from "@/lib/xtream";
-import { useTvMode } from "@/lib/device";
-
-/** One channel from the user's provider, playing in the app. */
-export default function PlayScreen(const isTv = useTvMode();
-) {
-  const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
-  const { account, ready } = useXtream();
-  const [form, setForm] = useState<"m3u8" | "ts">("m3u8");
-  const [attempt, setAttempt] = useState(0);
-  const [failed, setFailed] = useState(false);
-  const onFailed = useCallback(() => setFailed(true), []);
-
-import { Stack, useLocalSearchParams } from "expo-router";
-import { useCallback, useState } from "react";
-import { View } from "react-native";
-
-import { LivePlayer } from "@/components/live/LivePlayer";
-import { Button } from "@/components/ui/Button";
-import { Text } from "@/components/ui/Text";
 import { useTvMode } from "@/lib/device";
 import { readable } from "@/lib/layout";
 import { useXtream } from "@/lib/useXtream";
@@ -107,4 +85,3 @@ export default function PlayScreen() {
     </View>
   );
 }
-
