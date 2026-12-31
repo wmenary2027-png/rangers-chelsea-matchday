@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, router } from "expo-router";
-import { useCallback, useState } from "react";
-import { Linking, View, Modal, FlatList, Pressable } from "react-native";
+import { useCallback, useState, useMemo } from "react";
+import { Linking, View, Modal, FlatList, Pressable, TextInput } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { LivePlayer } from "@/components/live/LivePlayer";
@@ -38,12 +38,20 @@ export default function PlayScreen() {
   const [failed, setFailed] = useState(false);
   const [selectorOpen, setSelectorOpen] = useState(false);
   const [fav, setFav] = useState(false);
+  const [search, setSearch] = useState("");
   const onFailed = useCallback(() => setFailed(true), []);
   const isTv = useTvMode();
 
   const channel = channels?.find((c) => c.id === id);
   const uri = channel?.streamUrl ?? (account && id ? streamUrl(account, id, form) : "");
   const playForm = channel?.streamUrl ? (channel.streamUrl.includes(".m3u8") ? "m3u8" : "ts") : form;
+
+  const filteredChannels = useMemo(() => {
+    if (!channels) return [];
+    if (!search.trim()) return channels.slice(0, 50);
+    const q = search.toLowerCase();
+    return channels.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 50);
+  }, [channels, search]);
 
   const openExternal = () => {
     if (!uri) return;
@@ -68,6 +76,7 @@ export default function PlayScreen() {
 
   const onSelectChannel = (ch: Channel) => {
     setSelectorOpen(false);
+    setSearch("");
     router.replace({ pathname: "/live/play/[id]", params: { id: ch.id, name: ch.name } });
   };
 
@@ -79,14 +88,26 @@ export default function PlayScreen() {
             <Text className="text-lg font-semibold">Change channel</Text>
             <Button variant="tinted" onPress={() => setSelectorOpen(false)}>Close</Button>
           </View>
+          <View className="px-4 py-2">
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search channels"
+              className="bg-secondary rounded-lg px-3 py-2 text-[16px]"
+              placeholderTextColor="#888"
+            />
+          </View>
           <FlatList
-            data={channels ?? []}
+            data={filteredChannels}
             keyExtractor={(c) => c.id}
             renderItem={({ item }) => (
               <Pressable onPress={() => onSelectChannel(item)} className="px-4 py-3 border-b border-border active:bg-secondary">
                 <Text className={item.id === id ? "text-primary font-semibold" : ""}>{item.name}</Text>
               </Pressable>
             )}
+            initialNumToRender={15}
+            maxToRenderPerBatch={10}
+            windowSize={5}
           />
         </View>
       </View>
