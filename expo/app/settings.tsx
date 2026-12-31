@@ -1,0 +1,122 @@
+import { Stack } from "expo-router";
+import { useState } from "react";
+import { ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Button } from "@/components/ui/Button";
+import { Text } from "@/components/ui/Text";
+import { setDeviceMode, useDevice } from "@/lib/device";
+import { setPlayerSettings, usePlayerSettings, type ContentFit, type StreamForm } from "@/lib/playerSettings";
+import { checkForUpdate, openUpdate, type UpdateInfo } from "@/lib/updates";
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <View className="gap-2 py-3 border-b border-border">
+      <Text className="text-base font-semibold">{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+export default function SettingsScreen() {
+  const insets = useSafeAreaInsets();
+  const { mode } = useDevice();
+  const settings = usePlayerSettings();
+  const [checking, setChecking] = useState(false);
+  const [info, setInfo] = useState<UpdateInfo | null>(null);
+
+  const onCheck = async () => {
+    setChecking(true);
+    const result = await checkForUpdate();
+    setInfo(result);
+    setChecking(false);
+  };
+
+  return (
+    <>
+      <Stack.Screen options={{ title: "Settings", headerShown: true }} />
+      <ScrollView
+        className="flex-1 bg-background"
+        contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 40 }}
+      >
+        <Text className="text-2xl font-bold mb-4">App</Text>
+
+        <Row label="Layout">
+          <Text className="text-muted-foreground mb-2">
+            Current: {mode === "tv" ? "TV / Fire Stick" : "Phone"}
+          </Text>
+          <View className="flex-row gap-2">
+            <Button variant={mode === "tv" ? "default" : "tinted"} onPress={() => setDeviceMode("tv")}>
+              TV
+            </Button>
+            <Button variant={mode === "phone" ? "default" : "tinted"} onPress={() => setDeviceMode("phone")}>
+              Phone
+            </Button>
+          </View>
+        </Row>
+
+        <Row label="Updates">
+          <Button disabled={checking} onPress={onCheck}>
+            {checking ? "Checking…" : "Check for updates"}
+          </Button>
+          {info ? (
+            <View className="mt-3 gap-2">
+              <Text className={info.hasUpdate ? "text-primary" : "text-muted-foreground"}>{info.message}</Text>
+              {info.hasUpdate ? (
+                <Button onPress={() => openUpdate(info.url)}>Open download / release</Button>
+              ) : null}
+            </View>
+          ) : null}
+        </Row>
+
+        <Text className="text-2xl font-bold mt-6 mb-2">Live TV hardware settings</Text>
+
+        <Row label="Picture fit">
+          <View className="flex-row gap-2 flex-wrap">
+            {(["contain", "cover", "fill"] as ContentFit[]).map((fit) => (
+              <Button
+                key={fit}
+                variant={settings.contentFit === fit ? "default" : "tinted"}
+                onPress={() => setPlayerSettings({ contentFit: fit })}
+              >
+                {fit}
+              </Button>
+            ))}
+          </View>
+          <Text className="text-xs text-muted-foreground mt-1">
+            contain = letterbox, cover = fill edges, fill = stretch
+          </Text>
+        </Row>
+
+        <Row label="Preferred stream format">
+          <View className="flex-row gap-2">
+            {(["m3u8", "ts"] as StreamForm[]).map((form) => (
+              <Button
+                key={form}
+                variant={settings.preferredForm === form ? "default" : "tinted"}
+                onPress={() => setPlayerSettings({ preferredForm: form })}
+              >
+                {form.toUpperCase()}
+              </Button>
+            ))}
+          </View>
+          <Text className="text-xs text-muted-foreground mt-1">
+            Try the other if a channel won't play.
+          </Text>
+        </Row>
+
+        <Row label="Hardware decoding">
+          <Button
+            variant={settings.hardwareDecode ? "default" : "tinted"}
+            onPress={() => setPlayerSettings({ hardwareDecode: !settings.hardwareDecode })}
+          >
+            {settings.hardwareDecode ? "On (recommended)" : "Off"}
+          </Button>
+          <Text className="text-xs text-muted-foreground mt-1">
+            Uses the device hardware decoder when available. Turn off only if channels freeze or stutter.
+          </Text>
+        </Row>
+      </ScrollView>
+    </>
+  );
+}
