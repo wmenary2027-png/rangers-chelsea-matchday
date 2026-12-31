@@ -6,7 +6,7 @@ import Constants from "expo-constants";
 import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useEffect } from "react";
 import { Modal, Platform, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -26,6 +26,7 @@ import { ClubProvider } from "../lib/club";
 import { setDeviceMode, useDevice } from "../lib/device";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
 import { navigationThemes, useAppColorScheme } from "../lib/theme";
+import { syncFromCloud, syncToCloud } from "../lib/sync";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
 declare const document: {
@@ -61,6 +62,10 @@ export default function RootLayout() {
   const entranceReady = useEntranceReady();
   const [fontsLoaded, fontsFailed] = useFonts({ BarlowCondensed_600SemiBold, BarlowCondensed_700Bold });
   const { asking, mode } = useDevice();
+
+  useEffect(() => {
+    void syncFromCloud();
+  }, []);
 
   // Force dark theme on TV / Fire Stick so the background matches the phone.
   useLayoutEffect(() => {
