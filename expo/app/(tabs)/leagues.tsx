@@ -81,8 +81,11 @@ function TeamDetail({ row, league, onBack }: { row: TableRow; league: League; on
 
   return (
     <View className="flex-1 bg-background" {...swipe}>
-      <View className="px-margin pb-2" style={{ paddingTop: insets.top + 12 }}>
-        <Text className="text-center text-xl font-bold">{row.name}</Text>
+      <View className="px-margin pb-2 flex-row items-center" style={{ paddingTop: insets.top + 12 }}>
+        <Pressable onPress={onBack} className="mr-2">
+          <Text className="text-[17px] text-primary">‹ Back</Text>
+        </Pressable>
+        <Text className="flex-1 text-center text-xl font-bold">{row.name}</Text>
       </View>
       <ScrollView className="flex-1 px-margin">
         <View className="gap-2 py-4">
