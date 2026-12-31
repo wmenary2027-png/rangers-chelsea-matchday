@@ -10,6 +10,7 @@ import type { NotificationEvent } from "@/lib/os/notifications";
 import { useClubData } from "@/lib/store";
 import { notifications, useAlertKinds, useAlertsWanted, useMuted } from "@/lib/useAlerts";
 import { pushActive, usePush } from "@/lib/usePush";
+import { useTvMode } from "@/lib/device";
 
 /** The match to watch for news: the one on now, the one just finished, or the next one. */
 function watched(data: ClubData | undefined, id?: string): Match | undefined {
@@ -26,7 +27,7 @@ const RECENT_MS = 3 * 60_000;
  * Mounted once at the root. Keeps a reminder waiting for an hour before each match of the clubs switched on, and
  * says so when a goal goes in or the whistle blows: on screen while the app is open, as a notification when it is not.
  */
-export function MatchAlerts() {
+function ActiveAlerts() {
   const wanted = useAlertsWanted();
   const muted = useMuted();
   const kinds = useAlertKinds();
@@ -112,4 +113,10 @@ export function MatchAlerts() {
   notifications.useAction("score", open);
 
   return null;
+}
+
+export function MatchAlerts() {
+  const isTv = useTvMode();
+  if (isTv) return null;
+  return <ActiveAlerts />;
 }
