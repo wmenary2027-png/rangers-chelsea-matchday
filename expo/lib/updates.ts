@@ -3,9 +3,9 @@ import { Linking, Platform } from "react-native";
 import * as FileSystem from "expo-file-system";
 import * as IntentLauncher from "expo-intent-launcher";
 
-const REPO = "wmenary2027-png/rangers-chelsea-matchday";
-const RELEASES_URL = `https://github.com/${REPO}/releases`;
-const LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`;
+const EXPO_ACCOUNT = "wm202s-team";
+const EXPO_PROJECT = "pcc2f03ea24a5462dae1ea178d86d19f4";
+const BUILDS_URL = `https://expo.dev/accounts/${EXPO_ACCOUNT}/projects/${EXPO_PROJECT}/builds`;
 
 export interface UpdateInfo {
   current: string;
@@ -19,57 +19,38 @@ export interface UpdateInfo {
 export async function checkForUpdate(): Promise<UpdateInfo> {
   const current = Constants.expoConfig?.version ?? "1.0.0";
   try {
-    const res = await fetch(LATEST_API, {
-      headers: {
-        Accept: "application/vnd.github+json",
-        "User-Agent": "RangersChelseaApp",
-      },
+    const res = await fetch(`https://api.expo.dev/v2/projects/${EXPO_PROJECT}/builds?platform=android&status=finished&limit=1`, {
+      headers: { Accept: "application/json" },
     });
-
-    if (res.status === 404) {
-      return {
-        current,
-        hasUpdate: false,
-        url: RELEASES_URL,
-        message: `No releases found. You're on ${current}. Create a release with a tag higher than ${current} (e.g. v1.0.1).`,
-      };
-    }
-
     if (!res.ok) {
       return {
         current,
         hasUpdate: false,
-        url: RELEASES_URL,
-        message: "Couldn't check for updates right now. Open the releases page manually.",
+        url: BUILDS_URL,
+        message: "Couldn't check for updates right now.",
       };
     }
-
-    const data = (await res.json()) as {
-      tag_name?: string;
-      name?: string;
-      html_url?: string;
-      assets?: { name: string; browser_download_url: string }[];
-    };
-    const raw = data.tag_name ?? data.name ?? "";
-    const latest = raw.replace(/^v/i, "").trim();
+    const data = (await res.json()) as { data?: { id: string; appVersion?: string; artifacts?: { buildUrl?: string } }[] };
+    const build = data.data?.[0];
+    const latest = build?.appVersion;
     const hasUpdate = latest && isNewer(latest, current);
-    const apk = data.assets?.find((a) => a.name.endsWith(".apk"));
+    const apkUrl = build?.artifacts?.buildUrl;
     return {
       current,
-      latest: latest || undefined,
+      latest,
       hasUpdate,
-      url: data.html_url || RELEASES_URL,
-      apkUrl: apk?.browser_download_url,
+      url: BUILDS_URL,
+      apkUrl,
       message: hasUpdate
         ? `Update available: ${latest} (you have ${current}).`
-        : `You're on the latest version (${current}). Latest release tag is "${raw}".`,
+        : `You're on the latest version (${current}).`,
     };
   } catch {
     return {
       current,
       hasUpdate: false,
-      url: RELEASES_URL,
-      message: "Couldn't check for updates. Open the releases page to see if a new version is out.",
+      url: BUILDS_URL,
+      message: "Couldn't check for updates.",
     };
   }
 }
@@ -95,25 +76,36 @@ function normalize(v: string): number[] {
     .map((n) => parseInt(n, 10) || 0);
 }
 
-/** Download the APK and open the system installer. Falls back to the release page if it fails. */
+/** Download the APK and open the system installer. */
 export async function downloadAndInstall(apkUrl: string, fallbackUrl: string): Promise<{ ok: boolean; message: string }> {
   if (Platform.OS !== "android") {
     await Linking.openURL(fallbackUrl);
-    return { ok: false, message: "Install is only supported on Android. Opening the release page." };
+    return { ok: false, message: "Install is only supported on Android." };
   }
   try {
     const fileUri = FileSystem.cacheDirectory + "update.apk";
     const { uri } = await FileSystem.downloadAsync(apkUrl, fileUri);
     const contentUri = await FileSystem.getContentUriAsync(uri);
-    await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
+    await IntentLauncher.startActivityAsync("android.intent.action.INSTALL_PACKAGE", {
       data: contentUri,
       flags: 1,
       type: "application/vnd.android.package-archive",
     });
-    return { ok: true, message: "Download finished. Confirm the install on the next screen." };
-  } catch (e) {
-    await Linking.openURL(fallbackUrl);
-    return { ok: false, message: "Couldn't download in the app. Opening the release page instead." };
+    return { ok: true, message: "Download finished. Confirm the install." };
+  } catch {
+    try {
+      const fileUri = FileSystem.cacheDirectory + "update.apk";
+      const contentUri = await FileSystem.getContentUriAsync(fileUri);
+      await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
+        data: contentUri,
+        flags: 1,
+        type: "application/vnd.android.package-archive",
+      });
+      return { ok: true, message: "Download finished. Confirm the install." };
+    } catch {
+      await Linking.openURL(fallbackUrl);
+      return { ok: false, message: "Couldn't install in the app. Opening the builds page." };
+    }
   }
 }
 
