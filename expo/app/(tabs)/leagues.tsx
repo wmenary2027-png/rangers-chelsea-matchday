@@ -30,10 +30,10 @@ function MatchRow({ match }: { match: Match }) {
 function useSwipeBack(onBack: () => void) {
   const pan = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponderCapture: (_, g) => g.x0 < 50,
-      onMoveShouldSetPanResponderCapture: (_, g) => g.x0 < 50 && g.dx > 10 && Math.abs(g.dy) < 40,
+      onStartShouldSetPanResponderCapture: (_, g) => g.x0 < 30,
+      onMoveShouldSetPanResponderCapture: (_, g) => g.x0 < 30 && g.dx > 20 && Math.abs(g.dy) < 30,
       onPanResponderRelease: (_, g) => {
-        if (g.dx > 50) onBack();
+        if (g.dx > 60) onBack();
       },
     })
   ).current;
@@ -164,7 +164,6 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedTeam, setSelectedTeam] = useState<TableRow | null>(null);
-  const swipe = useSwipeBack(onBack);
   const insets = useSafeAreaInsets();
 
   const load = async () => {
@@ -206,7 +205,7 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
   }
 
   return (
-    <View className="flex-1 bg-background" {...swipe}>
+    <View className="flex-1 bg-background">
       <View className="px-margin pb-2" style={{ paddingTop: insets.top + 12 }}>
         <Text className="text-center text-xl font-bold">{league.name}</Text>
       </View>
