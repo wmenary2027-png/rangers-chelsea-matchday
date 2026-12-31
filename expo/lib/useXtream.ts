@@ -3,9 +3,8 @@ import * as SecureStore from "expo-secure-store";
 import { useEffect, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 
-import { type Account, apiUrl, type Category, type Channel, type Login, normalServer, parseCategories, parseChannels, parseLogin } from "./xtream";
+import { type Account, apiUrl, type Category, type Channel, type Login, normalServer, parseCategories, parseChannels, parseLogin, parseM3U } from "./xtream";
 
-// The provider details stay on this phone, in its protected store. A browser has none, so Quick view uses its own storage.
 const KEY = "xtream.account.v1";
 const keep = {
   get: () => (Platform.OS === "web" ? AsyncStorage.getItem(KEY) : SecureStore.getItemAsync(KEY)),
@@ -14,12 +13,10 @@ const keep = {
 };
 
 interface State {
-  /** False until the saved details have been looked for. */
   ready: boolean;
   account?: Account;
   expires?: number;
   busy: boolean;
-  /** Why the last sign-in failed. */
   error?: string;
   channels?: Channel[];
   categories?: Category[];
@@ -46,9 +43,28 @@ async function ask(url: string): Promise<unknown> {
   }
 }
 
+async function fetchText(url: string): Promise<string> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 30_000);
+  try {
+    const res = await fetch(url, { signal: stop.signal });
+    if (!res.ok) throw new Error(`Playlist ${res.status}`);
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function loadChannels(account: Account) {
   set({ loading: true, failed: false });
   try {
+    if (account.type === "m3u" && account.m3uUrl) {
+      const text = await fetchText(account.m3uUrl);
+      if (state.account !== account) return;
+      const channels = parseM3U(text);
+      set({ channels, categories: parseCategories([], channels), loading: false });
+      return;
+    }
     const [streams, groups] = await Promise.all([ask(apiUrl(account, "get_live_streams")), ask(apiUrl(account, "get_live_categories")).catch(() => [])]);
     if (state.account !== account) return;
     const channels = parseChannels(streams);
@@ -68,22 +84,22 @@ async function start() {
     set({ ready: true, account });
     if (account) {
       void loadChannels(account);
-      // A lapsed subscription is noticed quietly; a provider that cannot be reached leaves the user signed in.
-      ask(apiUrl(account))
-        .then((json) => {
-          const login = parseLogin(json);
-          if (state.account === account) set({ expires: login.expires, error: login.ok ? undefined : login.message });
-        })
-        .catch(() => {});
+      if (account.type !== "m3u") {
+        ask(apiUrl(account))
+          .then((json) => {
+            const login = parseLogin(json);
+            if (state.account === account) set({ expires: login.expires, error: login.ok ? undefined : login.message });
+          })
+          .catch(() => {});
+      }
     }
   } catch {
     set({ ready: true });
   }
 }
 
-/** Signs in with the details typed. Resolves true once the provider accepts them. */
 export async function signInToProvider(typed: Account): Promise<boolean> {
-  const account: Account = { server: normalServer(typed.server), username: typed.username.trim(), password: typed.password };
+  const account: Account = { server: normalServer(typed.server), username: typed.username.trim(), password: typed.password, type: "xtream" };
   if (!account.server || !account.username || !account.password) {
     set({ error: "Fill in the address, username and password." });
     return false;
@@ -106,6 +122,36 @@ export async function signInToProvider(typed: Account): Promise<boolean> {
   return true;
 }
 
+export async function signInWithM3u(url: string): Promise<boolean> {
+  const m3uUrl = url.trim();
+  if (!m3uUrl || !/^https?:\/\//i.test(m3uUrl)) {
+    set({ error: "Paste a valid M3U playlist URL (starting with http or https)." });
+    return false;
+  }
+  set({ busy: true, error: undefined });
+  try {
+    const text = await fetchText(m3uUrl);
+    const channels = parseM3U(text);
+    if (channels.length === 0) {
+      set({ busy: false, error: "No channels found in that playlist." });
+      return false;
+    }
+    const account: Account = {
+      server: normalServer(m3uUrl),
+      username: "m3u",
+      password: "",
+      type: "m3u",
+      m3uUrl,
+    };
+    await keep.set(JSON.stringify(account)).catch(() => {});
+    set({ busy: false, account, channels, categories: parseCategories([], channels), expires: undefined });
+    return true;
+  } catch {
+    set({ busy: false, error: "Couldn't load the playlist. Check the URL and your connection." });
+    return false;
+  }
+}
+
 export function signOutOfProvider() {
   void Promise.resolve(keep.drop()).catch(() => {});
   set({ account: undefined, expires: undefined, channels: undefined, categories: undefined, error: undefined, loading: false, failed: false });
@@ -115,7 +161,6 @@ export function reloadChannels() {
   if (state.account) void loadChannels(state.account);
 }
 
-/** The user's TV provider: whether they are signed in, and its channels. */
 export function useXtream(): State {
   useEffect(() => {
     void start();

@@ -1,4 +1,4 @@
-// Signs in to the user's own TV provider with Xtream Codes details and lists its live channels.
+// Signs in to the user's own TV provider with Xtream Codes details or an M3U playlist and lists its live channels.
 // No react-native imports: tested with bun.
 
 export interface Account {
@@ -6,6 +6,10 @@ export interface Account {
   server: string;
   username: string;
   password: string;
+  /** "m3u" when signed in with a playlist URL; otherwise Xtream. */
+  type?: "xtream" | "m3u";
+  /** Full playlist URL when type is m3u. */
+  m3uUrl?: string;
 }
 
 export interface Channel {
@@ -13,6 +17,8 @@ export interface Channel {
   name: string;
   category: string;
   logo?: string;
+  /** Direct stream URL for M3U channels. */
+  streamUrl?: string;
 }
 
 export interface Category {
@@ -81,6 +87,38 @@ export function parseChannels(json: Json): Channel[] {
   return out;
 }
 
+/** Parse an M3U / M3U_PLUS playlist into channels. */
+export function parseM3U(text: string): Channel[] {
+  const lines = text.split(/\r?\n/);
+  const out: Channel[] = [];
+  let name = "";
+  let logo: string | undefined;
+  let group = "";
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (line.startsWith("#EXTINF:")) {
+      const nameMatch = /,(.*)$/.exec(line);
+      name = (nameMatch?.[1] ?? "").trim();
+      const logoMatch = /tvg-logo="([^"]*)"/i.exec(line);
+      logo = logoMatch?.[1] && /^https?:\/\//.test(logoMatch[1]) ? logoMatch[1] : undefined;
+      const groupMatch = /group-title="([^"]*)"/i.exec(line);
+      group = (groupMatch?.[1] ?? "").trim();
+    } else if (line && !line.startsWith("#") && name) {
+      out.push({
+        id: `m3u-${out.length}`,
+        name,
+        category: group || "",
+        logo,
+        streamUrl: line,
+      });
+      name = "";
+      logo = undefined;
+      group = "";
+    }
+  }
+  return out;
+}
+
 /** The provider's groups in its own order, each with how many channels it holds; empty groups are left out. */
 export function parseCategories(json: Json, channels: Channel[]): Category[] {
   const counts = new Map<string, number>();
@@ -91,6 +129,10 @@ export function parseCategories(json: Json, channels: Channel[]): Category[] {
     const count = counts.get(id) ?? 0;
     if (count > 0 && c?.category_name) out.push({ id, name: String(c.category_name).trim(), count });
     counts.delete(id);
+  }
+  // For M3U, build categories from remaining group titles.
+  for (const [id, count] of counts) {
+    if (count > 0) out.push({ id, name: id || "All channels", count });
   }
   const rest = [...counts.values()].reduce((a, b) => a + b, 0);
   if (rest > 0 && out.length === 0) out.push({ id: "", name: "All channels", count: rest });
