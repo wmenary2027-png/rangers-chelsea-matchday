@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useMemo, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Platform, View, ScrollView } from "react-native";
 import { Pressable } from "@/components/ui/Pressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -23,12 +23,6 @@ import { useTv } from "@/lib/useCached";
 import { reloadChannels, signInToProvider, signInWithM3u, signOutOfProvider, useXtream } from "@/lib/useXtream";
 import { carrying, type Category, type Channel, fromLink, normalServer, searchChannels, unprotected } from "@/lib/xtream";
 import { useTvMode } from "@/lib/device";
-
-type Line =
-  | { kind: "title"; id: string; text: string }
-  | { kind: "note"; id: string; text: string }
-  | { kind: "channel"; id: string; channel: Channel }
-  | { kind: "category"; id: string; category: Category };
 
 const DAY = 24 * 60 * 60_000;
 const HIDE_CHANNELS_KEY = "hide-channel-sections";
@@ -121,12 +115,12 @@ function CategoryRow({ category }: { category: Category }) {
       accessibilityRole="button"
       accessibilityLabel={`${category.name}, ${category.count} channels`}
       onPress={() => router.push({ pathname: "/live/[category]", params: { category: category.id || "all", name: category.name } })}
-      className="min-h-[56px] flex-row items-center gap-item px-margin py-3 border-b border-border active:bg-secondary"
+      className="min-h-[64px] flex-row items-center gap-3 px-margin py-3 border-b border-border active:bg-secondary"
     >
-      <Text numberOfLines={1} className="flex-1 text-[16px]">
+      <Text numberOfLines={1} className="flex-1 text-[17px]">
         {category.name}
       </Text>
-      <Text className="text-[14px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+      <Text className="text-[15px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
         {category.count}
       </Text>
       <SymbolView {...symbolProps("chevron.right")} size={18} tintColor={c.mutedForeground} />
@@ -145,9 +139,8 @@ export default function LiveTab() {
   const [hideChannels, setHideChannels] = useState(false);
   const isTv = useTvMode();
   const bottom = Platform.OS === "web" ? clearance : insets.bottom + (Platform.OS === "ios" ? 64 : 0);
-  const numColumns = isTv ? 3 : 2;
+  const numColumns = isTv ? 4 : 2;
 
-  // Load hide preference
   useMemo(() => {
     AsyncStorage.getItem(HIDE_CHANNELS_KEY).then((v) => {
       if (v === "1") setHideChannels(true);
@@ -160,39 +153,31 @@ export default function LiveTab() {
     await AsyncStorage.setItem(HIDE_CHANNELS_KEY, next ? "1" : "0");
   };
 
-  const lines = useMemo(() => {
-    const out: Line[] = [];
+  const matchChannels = useMemo(() => {
+    const out: { title: string; channels: Channel[]; note?: string }[] = [];
     if (!tv.account || !tv.channels) return out;
-    if (typed.trim().length >= 2) {
-      const found = searchChannels(tv.channels, typed);
-      out.push({ kind: "title", id: "t-found", text: found.length ? `Channels (${found.length})` : "No channel has that name" });
-      for (const channel of found) out.push({ kind: "channel", id: `f-${channel.id}`, channel });
-      return out;
-    }
     for (const [key, data] of [["rangers", rangers.data], ["chelsea", chelsea.data]] as [ClubKey, typeof rangers.data][]) {
       const match = data ? soon(data.live, data.fixtures) : undefined;
       if (!match) continue;
       const listed = channelsFor(match, listing.value ?? []);
       const mine = carrying(tv.channels, listed);
-      out.push({ kind: "title", id: `t-${key}`, text: `${match.home.name} v ${match.away.name}` });
-      if (mine.length === 0) {
-        out.push({
-          kind: "note",
-          id: `n-${key}`,
-          text: listed.length ? `Shown in the UK on ${listed.join(", ")}. None of your channels has that name; try the search.` : `No UK channel is listed for ${clubs[key].name}'s match. Try the search.`,
-        });
-      }
-      for (const channel of mine) out.push({ kind: "channel", id: `${key}-${channel.id}`, channel });
-    }
-    if (!hideChannels) {
-      out.push({ kind: "title", id: "t-groups", text: "All channels" });
-      for (const category of tv.categories ?? []) out.push({ kind: "category", id: `c-${category.id}`, category });
+      out.push({
+        title: `${match.home.name} v ${match.away.name}`,
+        channels: mine,
+        note: mine.length === 0 ? (listed.length ? `Shown in the UK on ${listed.join(", ")}. None of your channels has that name; try the search.` : `No UK channel is listed for ${clubs[key].name}'s match. Try the search.`) : undefined,
+      });
     }
     return out;
-  }, [tv.account, tv.channels, tv.categories, typed, rangers.data, chelsea.data, listing.value, hideChannels]);
+  }, [tv.account, tv.channels, rangers.data, chelsea.data, listing.value]);
+
+  const searchResults = useMemo(() => {
+    if (!tv.channels || typed.trim().length < 2) return null;
+    return searchChannels(tv.channels, typed);
+  }, [tv.channels, typed]);
 
   const ends = tv.expires ? `Subscription runs to ${new Date(tv.expires).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.` : undefined;
   const signedAs = tv.account?.type === "m3u" ? "M3U playlist" : tv.account?.username;
+
   const header = (
     <View style={readable}>
       <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 40 }} className="px-margin">
@@ -228,40 +213,60 @@ export default function LiveTab() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <FlatList
+      <ScrollView
         className="flex-1 bg-background"
-        data={lines}
-        keyExtractor={(line) => line.id}
-        numColumns={numColumns}
         keyboardShouldPersistTaps="handled"
-        renderItem={({ item }) => {
-          if (item.kind === "channel") {
-            return (
-              <View style={{ flex: 1 / numColumns, paddingHorizontal: 4 }}>
-                <ChannelCard channel={item.channel} />
-              </View>
-            );
-          }
-          return (
-            <View style={[readable, { width: "100%" }]}>
-              {item.kind === "title" ? <SectionTitle>{item.text}</SectionTitle> : null}
-              {item.kind === "note" ? <Text className="px-margin text-[15px] leading-[20px] text-muted-foreground">{item.text}</Text> : null}
-              {item.kind === "category" ? <CategoryRow category={item.category} /> : null}
-            </View>
-          );
-        }}
-        ListHeaderComponent={header}
-        ListFooterComponent={
-          tv.account ? (
-            <View style={readable} className="px-margin pt-group">
-              <Button variant="tinted" onPress={signOutOfProvider}>
-                Sign out of your provider
-              </Button>
-            </View>
-          ) : undefined
-        }
         contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: bottom + 32 }}
-      />
+      >
+        {header}
+
+        {/* Search results in grid */}
+        {searchResults ? (
+          <View>
+            <SectionTitle>{searchResults.length ? `Channels (${searchResults.length})` : "No channel has that name"}</SectionTitle>
+            <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+              {searchResults.map((ch) => (
+                <View key={ch.id} style={{ width: `${100 / numColumns}%`, paddingHorizontal: 4 }}>
+                  <ChannelCard channel={ch} />
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {/* Match channels in grid */}
+        {!searchResults && matchChannels.map((section) => (
+          <View key={section.title}>
+            <SectionTitle>{section.title}</SectionTitle>
+            {section.note ? <Text className="px-margin text-[15px] leading-[20px] text-muted-foreground">{section.note}</Text> : null}
+            <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+              {section.channels.map((ch) => (
+                <View key={ch.id} style={{ width: `${100 / numColumns}%`, paddingHorizontal: 4 }}>
+                  <ChannelCard channel={ch} />
+                </View>
+              ))}
+            </View>
+          </View>
+        ))}
+
+        {/* Categories as full-width list */}
+        {!searchResults && !hideChannels && tv.categories && tv.categories.length > 0 ? (
+          <View>
+            <SectionTitle>All channels</SectionTitle>
+            {tv.categories.map((cat) => (
+              <CategoryRow key={cat.id} category={cat} />
+            ))}
+          </View>
+        ) : null}
+
+        {tv.account ? (
+          <View style={readable} className="px-margin pt-group">
+            <Button variant="tinted" onPress={signOutOfProvider}>
+              Sign out of your provider
+            </Button>
+          </View>
+        ) : null}
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
