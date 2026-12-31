@@ -125,10 +125,11 @@ export default function PlayScreen() {
             <Text className="text-white text-xl">Loading channel...</Text>
           </View>
         )}
-        <View className="absolute bottom-6 left-0 right-0 items-center gap-2">
-          <Button onPress={() => setSelectorOpen(true)}>Channels</Button>
-          {externalPlayer && uri ? <Button variant="tinted" onPress={openExternal}>Open in external player</Button> : null}
-        </View>
+        {externalPlayer && uri ? (
+          <View className="absolute bottom-6 left-0 right-0 items-center">
+            <Button variant="tinted" onPress={openExternal}>Open in external player</Button>
+          </View>
+        ) : null}
         {selector}
       </View>
     );
