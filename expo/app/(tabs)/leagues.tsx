@@ -231,8 +231,11 @@ function LeagueDetail({ league, onBack }: { league: League; onBack: () => void }
 
   return (
     <View className="flex-1 bg-background" {...swipe}>
-      <View className="px-margin pb-2" style={{ paddingTop: insets.top + 12 }}>
-        <Text className="text-center text-xl font-bold">{league.name}</Text>
+      <View className="px-margin pb-2 flex-row items-center" style={{ paddingTop: insets.top + 12 }}>
+        <Pressable onPress={onBack} className="mr-2">
+          <Text className="text-[17px] text-primary">‹ Back</Text>
+        </Pressable>
+        <Text className="flex-1 text-center text-xl font-bold">{league.name}</Text>
       </View>
       {loading ? (
         <Text className="px-margin text-muted-foreground">Loading…</Text>
