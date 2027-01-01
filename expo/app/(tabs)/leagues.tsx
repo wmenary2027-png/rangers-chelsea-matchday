@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { FlatList, View, ScrollView, PanResponder, Platform, TextInput, Dimensions } from "react-native";
+import { FlatList, View, PanResponder, Platform, TextInput, Dimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "@/components/ui/Pressable";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -7,8 +7,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SectionTitle } from "@/components/match/ClubScreen";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
-import { leagues, type League, scoreboardUrl, standingsUrl } from "@/lib/leagues";
-import { parseBoard, parseTable, type Match, type TableRow } from "@/lib/football";
+import { leagues, type League, scoreboardUrl, standingsUrl, teamScheduleUrl } from "@/lib/leagues";
+import { parseBoard, parseSchedule, parseTable, type Match, type TableRow } from "@/lib/football";
 import { fonts } from "@/lib/theme";
 import { readable } from "@/lib/layout";
 
@@ -49,41 +49,22 @@ async function fetchUpcoming(slug: string, teamId: string): Promise<Match[]> {
   const cached = await AsyncStorage.getItem(key);
   if (cached) {
     const { at, data } = JSON.parse(cached);
-    if (Date.now() - at < 6 * 60 * 60_000) return data;
+    if (Date.now() - at < 30 * 60_000) return data;
   }
-  const out: Match[] = [];
-  const today = new Date();
-  const dates: string[] = [];
-  for (let i = 0; i < 60; i++) {
-    const d = new Date(today);
-    d.setDate(d.getDate() + i);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    dates.push(`${yyyy}${mm}${dd}`);
+  try {
+    const url = `${teamScheduleUrl(slug, teamId)}?fixture=true`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const json = await res.json();
+    const matches = parseSchedule(json, teamId);
+    const now = Date.now();
+    const upcoming = matches.filter((m) => m.state === "scheduled" || m.state === "live" || new Date(m.date).getTime() > now);
+    upcoming.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    await AsyncStorage.setItem(key, JSON.stringify({ at: Date.now(), data: upcoming }));
+    return upcoming;
+  } catch {
+    return [];
   }
-  const results = await Promise.all(
-    dates.map(async (dateStr) => {
-      try {
-        const res = await fetch(`${scoreboardUrl(slug)}?dates=${dateStr}`);
-        if (!res.ok) return [];
-        const json = await res.json();
-        return parseBoard(json);
-      } catch {
-        return [];
-      }
-    })
-  );
-  for (const matches of results) {
-    for (const m of matches) {
-      if ((m.home.id === teamId || m.away.id === teamId) && (m.state === "scheduled" || m.state === "live" || new Date(m.date) > today)) {
-        out.push(m);
-      }
-    }
-  }
-  out.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  await AsyncStorage.setItem(key, JSON.stringify({ at: Date.now(), data: out }));
-  return out;
 }
 
 function TeamDetail({ row, league, onBack }: { row: TableRow; league: League; onBack: () => void }) {
