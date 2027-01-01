@@ -9,8 +9,11 @@ import { looksLikeTv } from "./device";
 
 const KEY = "highlights:v2";
 const HOUR = 3_600_000;
+const isTvDevice = looksLikeTv || (Platform.OS === "android" && Platform.isTV);
 // Phone can handle a few in parallel; TV stays serial to stay gentle.
-const MAX_CONCURRENT = looksLikeTv || (Platform.OS === "android" && Platform.isTV) ? 1 : 3;
+const MAX_CONCURRENT = isTvDevice ? 1 : 3;
+// On Fire Stick only auto-fetch recent matches. Older ones load when opened.
+const TV_AUTO_DAYS = 10;
 
 interface Entry {
   /** The video, when one was found. */
@@ -51,6 +54,11 @@ function settled(match: Match, entry: Entry | undefined, now: number): boolean {
   if (entry.id) return true;
   const recent = now - new Date(match.date).getTime() < 3 * 24 * HOUR;
   return now - entry.at < (recent ? 2 : 7 * 24) * HOUR;
+}
+
+function recentEnoughForTvAuto(match: Match, now: number): boolean {
+  if (!isTvDevice) return true;
+  return now - new Date(match.date).getTime() < TV_AUTO_DAYS * 24 * HOUR;
 }
 
 function drain() {
@@ -131,11 +139,13 @@ export function useHighlight(match: Match | undefined): Highlight {
   const played = match?.state === "finished";
   useEffect(() => {
     if (!match || !played) return;
+    // On Fire Stick only queue recent matches automatically. Older ones wait until opened.
+    if (!recentEnoughForTvAuto(match, Date.now())) return;
     void lookUp(match);
   }, [match?.id, played]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!match || !played) return { looking: false };
   const entry = entries[match.id];
-  return { videoId: entry?.id, title: entry?.title, looking: !entry && !unreachable };
+  return { videoId: entry?.id, title: entry?.title, looking: !entry && !unreachable && recentEnoughForTvAuto(match, Date.now()) };
 }
 
 /** True once YouTube has turned out to be out of reach from here. */
