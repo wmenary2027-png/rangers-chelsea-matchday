@@ -314,12 +314,14 @@ function parseLineUp(team: Json | undefined): LineUp | undefined {
   const players: Json[] = team?.roster ?? [];
   const line = (p: Json): LinePlayer => {
     const position = p.position?.abbreviation;
+    const sub = p.starter ? p.subbedOut : p.subbedIn;
+    const didSub = typeof sub === "object" && sub !== null ? Boolean((sub as { didSub?: boolean }).didSub) : Boolean(sub);
     return {
       id: String(p.athlete?.id ?? p.jersey ?? ""),
       name: p.athlete?.displayName ?? p.athlete?.fullName ?? "",
       number: p.jersey || undefined,
       position: position && position !== "SUB" ? position : undefined,
-      changed: !!(p.starter ? p.subbedOut : p.subbedIn),
+      changed: didSub,
     };
   };
   const starters = players.filter((p) => p.starter).map(line);
@@ -513,156 +515,4 @@ export function arrange(matches: Match[], table: TableRow[], now: number, squad:
     squad,
     updatedAt: now,
   };
-}
-
-/** The match as its own live page reports it: the state, the clock and both scores, quicker than the fixture list. */
-export function parseLiveMatch(json: Json, match: Match): Match {
-  const comp = json?.competitions?.[0] ?? json?.header?.competitions?.[0];
-  if (!comp) return match;
-  const state = parseState(comp.status?.type);
-  const score = (homeAway: string, before: Side): Side => {
-    const c = comp.competitors?.find((x: Json) => x.homeAway === homeAway);
-    const n = c?.score === undefined || c?.score === null || c?.score === "" ? NaN : Number(c.score);
-    return { ...before, score: Number.isFinite(n) ? n : before.score };
-  };
-  const sentOff: Json[] = (comp.details ?? []).filter((d: Json) => d?.redCard);
-  const homeId = String(comp.competitors?.find((x: Json) => x.homeAway === "home")?.team?.id ?? match.home.id);
-  const reds = {
-    home: sentOff.filter((d) => String(d.team?.id) === homeId).length,
-    away: sentOff.filter((d) => String(d.team?.id) !== homeId).length,
-    last: sentOff[sentOff.length - 1]?.athletesInvolved?.[0]?.displayName as string | undefined,
-  };
-  return {
-    ...match,
-    state,
-    clock: state === "live" ? comp.status?.type?.shortDetail ?? comp.status?.displayClock : undefined,
-    home: score("home", match.home),
-    away: score("away", match.away),
-    half: state === "live" && /HALFTIME/.test(String(comp.status?.type?.name ?? "")),
-    reds,
-  };
-}
-
-/** Puts a freshly polled match where it belongs: on now, at the top of the results, or back among the fixtures. */
-export function withLive(data: ClubData, match: Match): ClubData {
-  const others = (list: Match[]) => list.filter((m) => m.id !== match.id);
-  if (match.state === "live") {
-    return { ...data, live: match, fixtures: others(data.fixtures), results: others(data.results) };
-  }
-  const live = data.live?.id === match.id ? undefined : data.live;
-  if (match.state === "finished") {
-    return { ...data, live, fixtures: others(data.fixtures), results: [match, ...others(data.results)] };
-  }
-  return { ...data, live };
-}
-
-/** The match that is on, or the next one once its kick-off time has come (for up to three hours after). */
-export function matchInPlay(data: ClubData, now: number): Match | undefined {
-  if (data.live) return data.live;
-  const next = data.fixtures.find((m) => m.state === "scheduled");
-  if (!next) return undefined;
-  const sinceKickOff = now - new Date(next.date).getTime();
-  return sinceKickOff > 0 && sinceKickOff < 3 * 60 * 60_000 ? next : undefined;
-}
-
-const API = "https://site.api.espn.com/apis";
-
-async function getJson(url: string): Promise<Json> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Request failed: ${res.status}`);
-  return res.json();
-}
-
-const FORMS_MS = 20 * 60_000;
-const forms: Record<string, { at: number; value: Record<string, Outcome[]> }> = {};
-
-/** The league's matches of this month and last, which hold every team's last five. Asked for at most every 20 minutes. */
-async function fetchForms(club: Club): Promise<Record<string, Outcome[]>> {
-  const known = forms[club.league];
-  if (known && Date.now() - known.at < FORMS_MS) return known.value;
-  const month = (d: Date) => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-  const now = new Date();
-  const before = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-  const board = `${API}/site/v2/sports/soccer/${club.league}/scoreboard?limit=200&dates=`;
-  const value = parseForms(await Promise.all([getJson(board + month(before)), getJson(board + month(now))]));
-  forms[club.league] = { at: Date.now(), value };
-  return value;
-}
-
-export async function fetchClubData(club: Club): Promise<ClubData> {
-  const schedule = `${API}/site/v2/sports/soccer/all/teams/${club.teamId}/schedule`;
-  const [played, coming, standings, roster, round] = await Promise.all([
-    getJson(schedule),
-    getJson(`${schedule}?fixture=true`),
-    getJson(`${API}/v2/sports/soccer/${club.league}/standings`),
-    // The squad is an extra: a miss here must not cost the scores.
-    getJson(`${API}/site/v2/sports/soccer/${club.league}/teams/${club.teamId}/roster`).catch(() => ({})),
-    // So is each team's recent form.
-    fetchForms(club).catch(() => ({})),
-  ]);
-  return arrange(
-    [...parseSchedule(played, club.teamId), ...parseSchedule(coming, club.teamId)],
-    withForms(parseTable(standings, club.teamId), round),
-    Date.now(),
-    parseSquad(roster),
-  );
-}
-
-/** The league's matches on its current match day, as its scoreboard lists them. */
-export async function fetchBoard(league: string): Promise<Match[]> {
-  return parseBoard(await getJson(`${API}/site/v2/sports/soccer/${league}/scoreboard`));
-}
-
-export interface Team {
-  id: string;
-  name: string;
-  crest?: string;
-  league: string;
-  leagueName: string;
-  data: ClubData;
-}
-
-/** The league a club plays in, from its own matches: the competition that is not a cup and that it plays most. */
-export function homeLeague(json: Json): { slug: string; name: string } | undefined {
-  const counts = new Map<string, { slug: string; name: string; n: number }>();
-  for (const e of json?.events ?? []) {
-    const l = e?.league;
-    if (!l?.slug || l.isTournament) continue;
-    const seen = counts.get(l.slug) ?? { slug: l.slug, name: l.abbreviation ?? l.name ?? "", n: 0 };
-    seen.n += 1;
-    counts.set(l.slug, seen);
-  }
-  const best = [...counts.values()].sort((a, b) => b.n - a.n)[0];
-  return best ? { slug: best.slug, name: best.name } : undefined;
-}
-
-/** Any club's fixtures, results, squad and league table, for looking at an opponent. */
-export async function fetchTeam(teamId: string): Promise<Team> {
-  const schedule = `${API}/site/v2/sports/soccer/all/teams/${teamId}/schedule`;
-  const [played, coming] = await Promise.all([getJson(schedule), getJson(`${schedule}?fixture=true`).catch((): Json => ({}))]);
-  const info = played?.team ?? coming?.team ?? {};
-  const league = homeLeague({ events: [...(played?.events ?? []), ...(coming?.events ?? [])] });
-  const [standings, roster] = await Promise.all([
-    league ? getJson(`${API}/v2/sports/soccer/${league.slug}/standings`).catch(() => ({})) : {},
-    league ? getJson(`${API}/site/v2/sports/soccer/${league.slug}/teams/${teamId}/roster`).catch(() => ({})) : {},
-  ]);
-  return {
-    id: teamId,
-    name: info.displayName ?? info.name ?? "Team",
-    crest: info.logo ?? info.logos?.[0]?.href,
-    league: league?.slug ?? "",
-    leagueName: league?.name ?? "",
-    data: arrange([...parseSchedule(played, teamId), ...parseSchedule(coming, teamId)], parseTable(standings, teamId), Date.now(), parseSquad(roster)),
-  };
-}
-
-export async function fetchLiveMatch(match: Match, club: Club): Promise<Match> {
-  // The single-match scoreboard is small and the feed renews it every couple of seconds.
-  const json = await getJson(`${API}/site/v2/sports/soccer/${match.league ?? club.league}/scoreboard/${match.id}`);
-  return parseLiveMatch(json, match);
-}
-
-export async function fetchMatchDetail(match: Match, club: Club): Promise<MatchDetail> {
-  const json = await getJson(`${API}/site/v2/sports/soccer/${match.league ?? club.league}/summary?event=${match.id}`);
-  return parseMatchDetail(json, match.home.id);
 }
