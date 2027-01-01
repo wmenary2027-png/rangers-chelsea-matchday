@@ -17,7 +17,7 @@ export interface UpdateInfo {
 }
 
 export async function checkForUpdate(): Promise<UpdateInfo> {
-  const current = Constants.expoConfig?.version ?? "1.0.0";
+  const current = Constants.expoConfig?.version ?? Constants.nativeAppVersion ?? "1.0.0";
   try {
     const res = await fetch(LATEST_API, {
       headers: {
@@ -95,33 +95,47 @@ function normalize(v: string): number[] {
     .map((n) => parseInt(n, 10) || 0);
 }
 
-/** Download the APK and open the system installer. */
-export async function downloadAndInstall(apkUrl: string, fallbackUrl: string): Promise<{ ok: boolean; message: string }> {
+/** Download the APK and open the Android system installer. */
+export async function downloadAndInstall(
+  apkUrl: string,
+  fallbackUrl: string
+): Promise<{ ok: boolean; message: string }> {
   if (Platform.OS !== "android") {
     await Linking.openURL(fallbackUrl);
     return { ok: false, message: "Install is only supported on Android." };
   }
   try {
-    const fileUri = `${FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? ""}update.apk`;
+    const cacheDir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? "";
+    const fileUri = `${cacheDir.endsWith("/") ? cacheDir : cacheDir + "/"}update.apk`;
+
+    // Remove any stale download
+    try {
+      await FileSystem.deleteAsync(fileUri, { idempotent: true });
+    } catch {}
+
     const download = await FileSystem.downloadAsync(apkUrl, fileUri);
     const contentUri = await FileSystem.getContentUriAsync(download.uri);
+
+    // FLAG_GRANT_READ_URI_PERMISSION (1) | FLAG_ACTIVITY_NEW_TASK (268435456)
+    const flags = 1 | 268435456;
+
     try {
       await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
         data: contentUri,
-        flags: 1,
+        flags,
         type: "application/vnd.android.package-archive",
       });
     } catch {
       await IntentLauncher.startActivityAsync("android.intent.action.INSTALL_PACKAGE", {
         data: contentUri,
-        flags: 1,
+        flags,
         type: "application/vnd.android.package-archive",
       });
     }
-    return { ok: true, message: "Download finished. Confirm the install." };
+    return { ok: true, message: "Download finished. Follow the prompt to install." };
   } catch {
     await Linking.openURL(fallbackUrl);
-    return { ok: false, message: "Couldn't install in the app. Opening the release page." };
+    return { ok: false, message: "Couldn't launch installer. Opening release page in browser." };
   }
 }
 
