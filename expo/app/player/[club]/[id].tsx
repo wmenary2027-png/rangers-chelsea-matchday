@@ -1,116 +1,114 @@
 import { Stack, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
-import { FlatList, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Image } from "expo-image";
 
+import { PlayerFace } from "@/components/match/PlayerFace";
 import { Text } from "@/components/ui/Text";
-import { Button } from "@/components/ui/Button";
+import { clockTime } from "@/lib/dates";
+import { type ClubKey, clubs } from "@/lib/football";
+import { readable } from "@/lib/layout";
+import { useClubData } from "@/lib/store";
+import { fonts } from "@/lib/theme";
+import { fitnessWords } from "@/lib/transfermarkt";
+import { useAbsences } from "@/lib/useCached";
 
-interface Season {
-  year: string;
-  team: string;
-  league: string;
-  apps?: number;
-  goals?: number;
-  assists?: number;
-}
+const outfield: [string, string][] = [
+  ["appearances", "Games"],
+  ["totalGoals", "Goals"],
+  ["goalAssists", "Assists"],
+  ["totalShots", "Shots"],
+  ["yellowCards", "Yellows"],
+  ["redCards", "Reds"],
+];
+const keeper: [string, string][] = [
+  ["appearances", "Games"],
+  ["saves", "Saves"],
+  ["goalsConceded", "Conceded"],
+  ["yellowCards", "Yellows"],
+  ["redCards", "Reds"],
+  ["subIns", "As sub"],
+];
 
-async function fetchCareer(playerId: string): Promise<{ name: string; photo?: string; seasons: Season[] }> {
-  const res = await fetch(`https://site.web.api.espn.com/apis/common/v3/sports/soccer/athletes/${playerId}/overview`);
-  if (!res.ok) throw new Error("Failed");
-  const json = await res.json();
-  const name = json?.athlete?.displayName ?? json?.athlete?.fullName ?? "Player";
-  const photo = json?.athlete?.headshot?.href;
-  const seasons: Season[] = [];
-  for (const s of json?.statistics?.splits?.categories?.[0]?.splits ?? []) {
-    const year = s.displayName ?? s.season ?? "";
-    const team = s.team?.displayName ?? s.team?.shortDisplayName ?? "";
-    const league = s.league?.name ?? s.league?.abbreviation ?? "";
-    const stats: Record<string, number> = {};
-    for (const st of s.stats ?? []) if (typeof st.value === "number") stats[st.name] = st.value;
-    seasons.push({
-      year: String(year),
-      team,
-      league,
-      apps: stats.appearances ?? stats.gamesPlayed,
-      goals: stats.totalGoals ?? stats.goals,
-      assists: stats.goalAssists ?? stats.assists,
-    });
-  }
-  seasons.sort((a, b) => b.year.localeCompare(a.year));
-  return { name, photo, seasons };
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <View className="min-h-[48px] flex-row items-center justify-between gap-inset border-b-hairline border-border py-stack">
+      <Text className="text-[17px] leading-[22px] text-muted-foreground">{label}</Text>
+      <Text className="flex-1 text-right text-[17px] leading-[22px]">{value}</Text>
+    </View>
+  );
 }
 
 export default function PlayerScreen() {
-  const { id } = useLocalSearchParams<{ club: string; id: string }>();
   const insets = useSafeAreaInsets();
-  const [data, setData] = useState<{ name: string; photo?: string; seasons: Season[] } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const params = useLocalSearchParams<{ club: string; id: string }>();
+  const clubKey: ClubKey = params.club === "chelsea" ? "chelsea" : "rangers";
+  const absences = useAbsences(clubKey);
+  const club = clubs[clubKey];
+  const { data, loading } = useClubData(clubKey);
+  const player = data?.squad?.find((p) => p.id === params.id);
 
-  const load = async () => {
-    if (!id) return;
-    setLoading(true);
-    setError(false);
-    try {
-      const result = await fetchCareer(id);
-      setData(result);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void load();
-  }, [id]);
-
-  if (loading) {
+  if (!player) {
     return (
-      <View className="flex-1 items-center justify-center bg-background">
-        <Text className="text-muted-foreground">Loading…</Text>
+      <View className="flex-1 items-center justify-center bg-background px-margin">
+        <Text className="text-center text-[17px] text-muted-foreground">
+          {loading ? "Loading the squad" : "This player is no longer in the squad."}
+        </Text>
       </View>
     );
   }
 
-  if (error || !data) {
-    return (
-      <View className="flex-1 items-center justify-center bg-background px-margin gap-2">
-        <Text className="text-muted-foreground">Couldn't load player.</Text>
-        <Button onPress={load}>Try again</Button>
-      </View>
-    );
-  }
+  const figures = player.position === "Goalkeeper" ? keeper : outfield;
+  const born = player.born
+    ? new Date(player.born).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+    : undefined;
 
   return (
-    <>
-      <Stack.Screen options={{ title: data.name }} />
-      <FlatList
-        className="flex-1 bg-background"
-        data={data.seasons}
-        keyExtractor={(s, i) => `${s.year}-${s.team}-${i}`}
-        ListHeaderComponent={
-          <View className="items-center py-4">
-            {data.photo ? (
-              <Image source={{ uri: data.photo }} style={{ width: 80, height: 80, borderRadius: 40 }} />
-            ) : null}
-            <Text className="text-xl font-bold mt-2">{data.name}</Text>
-          </View>
-        }
-        renderItem={({ item }) => (
-          <View className="px-margin py-2 border-b border-border">
-            <Text className="text-[15px] font-semibold">{item.year} · {item.team}</Text>
-            <Text className="text-[13px] text-muted-foreground">{item.league}</Text>
-            <Text className="text-[13px]">
-              {item.apps ?? "-"} apps · {item.goals ?? 0} goals · {item.assists ?? 0} assists
+    <ScrollView
+      className="flex-1 bg-background"
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ ...readable, paddingHorizontal: 20, paddingTop: 16, paddingBottom: insets.bottom + 32 }}
+    >
+      <Stack.Screen options={{ title: player.name }} />
+      <View className="flex-row items-center gap-inset">
+        <PlayerFace player={player} size={88} />
+        <View className="flex-1">
+          <Text style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 40 }}>{player.name}</Text>
+          <Text className="text-[17px] leading-[22px] text-muted-foreground">
+            {player.position}
+            {player.number ? `, number ${player.number}` : ""}
+          </Text>
+          <Text className="text-[13px] leading-[18px] text-muted-foreground">{club.name}</Text>
+        </View>
+      </View>
+
+      <Text accessibilityRole="header" className="pb-stack pt-group text-[17px] font-semibold leading-[22px]">
+        {club.leagueName} this season
+      </Text>
+      <View className="flex-row flex-wrap">
+        {figures.map(([name, label]) => (
+          <View key={name} className="w-1/3 py-stack" accessible accessibilityLabel={`${label} ${player.stats[name] ?? 0}`}>
+            <Text style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 40, fontVariant: ["tabular-nums"] }} className="text-primary">
+              {player.stats[name] ?? 0}
             </Text>
+            <Text className="text-[13px] leading-[18px] text-muted-foreground">{label}</Text>
           </View>
-        )}
-        ListEmptyComponent={<Text className="px-margin text-muted-foreground">No career data available.</Text>}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
-      />
-    </>
+        ))}
+      </View>
+
+      <Text accessibilityRole="header" className="pb-stack pt-group text-[17px] font-semibold leading-[22px]">
+        Profile
+      </Text>
+      {player.age ? <Fact label="Age" value={String(player.age)} /> : null}
+      {born ? <Fact label="Born" value={born} /> : null}
+      {player.nationality ? <Fact label="Nationality" value={player.nationality} /> : null}
+      {player.heightCm ? <Fact label="Height" value={`${player.heightCm} cm`} /> : null}
+      <Fact label="Fitness" value={fitnessWords(player.name, player.injured, absences.value)} />
+
+      {data ? (
+        <Text className="pt-group text-center text-[13px] leading-[18px] text-muted-foreground">
+          Updated {clockTime(data.updatedAt)}
+        </Text>
+      ) : null}
+    </ScrollView>
   );
 }
