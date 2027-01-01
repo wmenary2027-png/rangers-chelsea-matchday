@@ -2,7 +2,7 @@
   "expo": {
     "name": "Rangers & Chelsea",
     "slug": "pcc2f03ea24a5462dae1ea178d86d19f4",
-    "version": "1.0.0",
+    "version": "1.1.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -48,7 +48,10 @@
     ],
     "android": {
       "package": "app.pcc2f03ea24a5462dae1ea178d86d19f4",
-      "googleServicesFile": "./google-services.json"
+      "googleServicesFile": "./google-services.json",
+      "permissions": [
+        "android.permission.REQUEST_INSTALL_PACKAGES"
+      ]
     }
   }
 }
