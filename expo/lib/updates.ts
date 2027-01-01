@@ -14,6 +14,7 @@ export interface UpdateInfo {
   url: string;
   apkUrl?: string;
   message: string;
+  notes?: string;
 }
 
 export async function checkForUpdate(): Promise<UpdateInfo> {
@@ -48,6 +49,7 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
       tag_name?: string;
       name?: string;
       html_url?: string;
+      body?: string;
       assets?: { name: string; browser_download_url: string }[];
     };
     const raw = data.tag_name ?? data.name ?? "";
@@ -60,6 +62,7 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
       hasUpdate,
       url: data.html_url || RELEASES_URL,
       apkUrl: apk?.browser_download_url,
+      notes: data.body || undefined,
       message: hasUpdate
         ? `Update available: ${latest} (you have ${current}).`
         : `You're on the latest version (${current}).`,
@@ -95,7 +98,6 @@ function normalize(v: string): number[] {
     .map((n) => parseInt(n, 10) || 0);
 }
 
-/** Download the APK and open the Android system installer. */
 export async function downloadAndInstall(
   apkUrl: string,
   fallbackUrl: string
@@ -108,7 +110,6 @@ export async function downloadAndInstall(
     const cacheDir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? "";
     const fileUri = `${cacheDir.endsWith("/") ? cacheDir : cacheDir + "/"}update.apk`;
 
-    // Remove any stale download
     try {
       await FileSystem.deleteAsync(fileUri, { idempotent: true });
     } catch {}
@@ -116,7 +117,6 @@ export async function downloadAndInstall(
     const download = await FileSystem.downloadAsync(apkUrl, fileUri);
     const contentUri = await FileSystem.getContentUriAsync(download.uri);
 
-    // FLAG_GRANT_READ_URI_PERMISSION (1) | FLAG_ACTIVITY_NEW_TASK (268435456)
     const flags = 1 | 268435456;
 
     try {

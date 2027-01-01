@@ -11,15 +11,6 @@ import { setPlayerSettings, usePlayerSettings, type ContentFit, type StreamForm 
 import { checkForUpdate, downloadAndInstall, openUpdate, type UpdateInfo } from "@/lib/updates";
 import { useXtream } from "@/lib/useXtream";
 
-const WHATS_NEW = [
-  "Favourites for Live TV channels",
-  "Channel selector while watching",
-  "League search",
-  "Picture-in-picture for Live TV",
-  "Swipe left to go back in leagues",
-  "Teams in league tables are now clickable",
-];
-
 const HIDDEN_CATEGORIES_KEY = "hidden-categories";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -114,12 +105,10 @@ export default function SettingsScreen() {
                   <Button variant="tinted" onPress={() => openUpdate(info.url)}>
                     Open release page
                   </Button>
-                  {showWhatsNew ? (
+                  {showWhatsNew && info.notes ? (
                     <View className="mt-2 p-3 bg-secondary rounded-lg">
                       <Text className="font-semibold mb-1">What's new</Text>
-                      {WHATS_NEW.map((item) => (
-                        <Text key={item} className="text-sm text-muted-foreground">• {item}</Text>
-                      ))}
+                      <Text className="text-sm text-muted-foreground">{info.notes}</Text>
                     </View>
                   ) : null}
                 </>
