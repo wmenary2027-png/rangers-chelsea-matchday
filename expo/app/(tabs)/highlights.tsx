@@ -10,7 +10,7 @@ import { Text } from "@/components/ui/Text";
 import { shortDate } from "@/lib/dates";
 import { useTvMode } from "@/lib/device";
 import type { ClubKey, Match } from "@/lib/football";
-import { thumbnailUrl } from "@/lib/highlights";
+import { thumbnailUrl, thumbnailUrlSmall } from "@/lib/highlights";
 import { symbolProps } from "@/lib/symbols";
 import { cover, fonts, useThemeColors } from "@/lib/theme";
 import { openHighlights, useHighlight, useHighlightsUnreachable } from "@/lib/useHighlight";
@@ -36,14 +36,15 @@ function Thumb({
   // On TV the play mark only appears on the focused row (loading takes a while, so the cue is clearer).
   // On phone it always shows once the video is known.
   const showPlay = videoId && (!tv || focused);
+  const thumb = videoId ? (tv ? thumbnailUrlSmall(videoId) : thumbnailUrl(videoId)) : undefined;
   return (
     <View
       style={{ width, aspectRatio: 16 / 9, borderRadius: onCover ? 16 : 10, backgroundColor: fill, overflow: "hidden" }}
       className="items-center justify-center"
     >
-      {videoId ? (
+      {thumb ? (
         <Image
-          source={{ uri: thumbnailUrl(videoId) }}
+          source={{ uri: thumb }}
           style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
           contentFit="cover"
           transition={tv ? 0 : 200}
