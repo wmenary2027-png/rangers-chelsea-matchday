@@ -12,7 +12,7 @@ const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 const SYNC_CODE_KEY = "sync-code";
-const SYNC_KEYS = ["hidden-categories", "live-favourites", "player-settings"];
+const SYNC_KEYS = ["hidden-categories", "live-favourites", "player:settings:v1"];
 
 export async function getSyncCode(): Promise<string | null> {
   return AsyncStorage.getItem(SYNC_CODE_KEY);
@@ -29,24 +29,34 @@ export async function clearSyncCode(): Promise<void> {
 export async function syncToCloud(): Promise<{ ok: boolean; message: string }> {
   const code = await getSyncCode();
   if (!code) return { ok: false, message: "No sync code set." };
-  const data: Record<string, string | null> = {};
-  for (const key of SYNC_KEYS) {
-    data[key] = await AsyncStorage.getItem(key);
+  try {
+    const data: Record<string, string | null> = {};
+    for (const key of SYNC_KEYS) {
+      data[key] = await AsyncStorage.getItem(key);
+    }
+    await setDoc(doc(db, "settings", code), { ...data, updated: Date.now() });
+    return { ok: true, message: "Synced to cloud." };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Sync failed";
+    return { ok: false, message: `Sync error: ${msg}` };
   }
-  await setDoc(doc(db, "settings", code), { ...data, updated: Date.now() });
-  return { ok: true, message: "Synced to cloud." };
 }
 
 export async function syncFromCloud(): Promise<{ ok: boolean; message: string }> {
   const code = await getSyncCode();
   if (!code) return { ok: false, message: "No sync code set." };
-  const snap = await getDoc(doc(db, "settings", code));
-  if (!snap.exists()) return { ok: false, message: "No settings found for this code." };
-  const data = snap.data();
-  for (const key of SYNC_KEYS) {
-    if (data[key] != null) {
-      await AsyncStorage.setItem(key, data[key]);
+  try {
+    const snap = await getDoc(doc(db, "settings", code));
+    if (!snap.exists()) return { ok: false, message: "No settings found for this code." };
+    const data = snap.data();
+    for (const key of SYNC_KEYS) {
+      if (data[key] != null) {
+        await AsyncStorage.setItem(key, data[key]);
+      }
     }
+    return { ok: true, message: "Synced from cloud." };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Sync failed";
+    return { ok: false, message: `Sync error: ${msg}` };
   }
-  return { ok: true, message: "Synced from cloud." };
 }
