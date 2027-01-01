@@ -7,8 +7,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SectionTitle } from "@/components/match/ClubScreen";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
-import { leagues, type League, scoreboardUrl, standingsUrl, teamScheduleUrl } from "@/lib/leagues";
-import { parseBoard, parseSchedule, parseTable, type Match, type TableRow } from "@/lib/football";
+import { leagues, type League, scoreboardUrl, standingsUrl } from "@/lib/leagues";
+import { parseBoard, parseTable, type Match, type TableRow } from "@/lib/football";
 import { fonts } from "@/lib/theme";
 import { readable } from "@/lib/layout";
 
@@ -103,6 +103,59 @@ function TeamDetail({ row, league, onBack }: { row: TableRow; league: League; on
     void load();
   }, [league.slug, row.teamId]);
 
+  const header = (
+    <View>
+      <View className="gap-2 py-4">
+        <Text className="text-[15px] text-muted-foreground">Position</Text>
+        <Text className="text-[28px] font-bold">{row.rank}</Text>
+      </View>
+      <View className="flex-row gap-4 py-2">
+        <View className="flex-1">
+          <Text className="text-[13px] text-muted-foreground">Played</Text>
+          <Text className="text-[20px] font-semibold">{row.played}</Text>
+        </View>
+        <View className="flex-1">
+          <Text className="text-[13px] text-muted-foreground">Won</Text>
+          <Text className="text-[20px] font-semibold">{row.won}</Text>
+        </View>
+        <View className="flex-1">
+          <Text className="text-[13px] text-muted-foreground">Drawn</Text>
+          <Text className="text-[20px] font-semibold">{row.drawn}</Text>
+        </View>
+        <View className="flex-1">
+          <Text className="text-[13px] text-muted-foreground">Lost</Text>
+          <Text className="text-[20px] font-semibold">{row.lost}</Text>
+        </View>
+      </View>
+      <View className="flex-row gap-4 py-2">
+        <View className="flex-1">
+          <Text className="text-[13px] text-muted-foreground">Goals For</Text>
+          <Text className="text-[20px] font-semibold">{row.goalsFor}</Text>
+        </View>
+        <View className="flex-1">
+          <Text className="text-[13px] text-muted-foreground">Goals Against</Text>
+          <Text className="text-[20px] font-semibold">{row.goalsAgainst}</Text>
+        </View>
+        <View className="flex-1">
+          <Text className="text-[13px] text-muted-foreground">GD</Text>
+          <Text className="text-[20px] font-semibold">{gdText}</Text>
+        </View>
+        <View className="flex-1">
+          <Text className="text-[13px] text-muted-foreground">Points</Text>
+          <Text className="text-[20px] font-semibold">{row.points}</Text>
+        </View>
+      </View>
+      {row.form && row.form.length > 0 ? (
+        <View className="py-2">
+          <Text className="text-[13px] text-muted-foreground">Form</Text>
+          <Text className="text-[18px] font-semibold">{row.form.join(" ")}</Text>
+        </View>
+      ) : null}
+      <SectionTitle>Upcoming fixtures</SectionTitle>
+      {loadingFixtures ? <Text className="text-muted-foreground px-margin">Loading…</Text> : null}
+    </View>
+  );
+
   return (
     <View className="flex-1 bg-background" {...swipe}>
       <View className="px-margin pb-2 flex-row items-center" style={{ paddingTop: insets.top + 12 }}>
@@ -111,62 +164,15 @@ function TeamDetail({ row, league, onBack }: { row: TableRow; league: League; on
         </Pressable>
         <Text className="flex-1 text-center text-xl font-bold">{row.name}</Text>
       </View>
-      <ScrollView className="flex-1 px-margin">
-        <View className="gap-2 py-4">
-          <Text className="text-[15px] text-muted-foreground">Position</Text>
-          <Text className="text-[28px] font-bold">{row.rank}</Text>
-        </View>
-        <View className="flex-row gap-4 py-2">
-          <View className="flex-1">
-            <Text className="text-[13px] text-muted-foreground">Played</Text>
-            <Text className="text-[20px] font-semibold">{row.played}</Text>
-          </View>
-          <View className="flex-1">
-            <Text className="text-[13px] text-muted-foreground">Won</Text>
-            <Text className="text-[20px] font-semibold">{row.won}</Text>
-          </View>
-          <View className="flex-1">
-            <Text className="text-[13px] text-muted-foreground">Drawn</Text>
-            <Text className="text-[20px] font-semibold">{row.drawn}</Text>
-          </View>
-          <View className="flex-1">
-            <Text className="text-[13px] text-muted-foreground">Lost</Text>
-            <Text className="text-[20px] font-semibold">{row.lost}</Text>
-          </View>
-        </View>
-        <View className="flex-row gap-4 py-2">
-          <View className="flex-1">
-            <Text className="text-[13px] text-muted-foreground">Goals For</Text>
-            <Text className="text-[20px] font-semibold">{row.goalsFor}</Text>
-          </View>
-          <View className="flex-1">
-            <Text className="text-[13px] text-muted-foreground">Goals Against</Text>
-            <Text className="text-[20px] font-semibold">{row.goalsAgainst}</Text>
-          </View>
-          <View className="flex-1">
-            <Text className="text-[13px] text-muted-foreground">GD</Text>
-            <Text className="text-[20px] font-semibold">{gdText}</Text>
-          </View>
-          <View className="flex-1">
-            <Text className="text-[13px] text-muted-foreground">Points</Text>
-            <Text className="text-[20px] font-semibold">{row.points}</Text>
-          </View>
-        </View>
-        {row.form && row.form.length > 0 ? (
-          <View className="py-2">
-            <Text className="text-[13px] text-muted-foreground">Form</Text>
-            <Text className="text-[18px] font-semibold">{row.form.join(" ")}</Text>
-          </View>
-        ) : null}
-        <SectionTitle>Upcoming fixtures</SectionTitle>
-        {loadingFixtures ? (
-          <Text className="text-muted-foreground">Loading…</Text>
-        ) : fixtures.length > 0 ? (
-          fixtures.map((m) => <MatchRow key={m.id} match={m} />)
-        ) : (
-          <Text className="text-muted-foreground">No upcoming fixtures.</Text>
-        )}
-      </ScrollView>
+      <FlatList
+        className="flex-1"
+        data={fixtures}
+        keyExtractor={(m) => m.id}
+        renderItem={({ item }) => <MatchRow match={item} />}
+        ListHeaderComponent={header}
+        ListEmptyComponent={loadingFixtures ? null : <Text className="text-muted-foreground px-margin">No upcoming fixtures.</Text>}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+      />
     </View>
   );
 }
