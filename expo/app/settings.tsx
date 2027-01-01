@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 import { useState, useEffect } from "react";
-import { ScrollView, View, Pressable, Linking, Platform } from "react-native";
+import { ScrollView, View, Pressable, Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -22,26 +22,13 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-/** Try to open Downloader app on Fire Stick / Android TV. Falls back to the release page. */
-async function openDownloaderOrRelease(releaseUrl: string) {
-  // Common Downloader package / intent schemes used on Fire Stick
-  const downloaderIntents = [
-    "downloader://",
-    "intent://#Intent;package=com.esaba.downloader;end",
-  ];
-  for (const url of downloaderIntents) {
-    try {
-      const can = await Linking.canOpenURL(url);
-      if (can) {
-        await Linking.openURL(url);
-        return;
-      }
-    } catch {
-      // try next
-    }
+/** On Fire Stick, open the release page so the user can install via Downloader. */
+async function openReleaseForDownloader(releaseUrl: string) {
+  try {
+    await Linking.openURL(releaseUrl);
+  } catch {
+    // ignore
   }
-  // Fallback: open the GitHub release page so the user can copy the APK link into Downloader
-  await Linking.openURL(releaseUrl);
 }
 
 export default function SettingsScreen() {
@@ -92,9 +79,8 @@ export default function SettingsScreen() {
 
   const onTvUpdate = async () => {
     if (!info) return;
-    setStatus("Opening Downloader (or release page)…");
-    await openDownloaderOrRelease(info.url);
-    setStatus("On Fire Stick, use the Downloader app to install the new APK from the release page.");
+    setStatus("Opening release page. Use Downloader to install the APK.");
+    await openReleaseForDownloader(info.url);
   };
 
   return (
@@ -131,12 +117,9 @@ export default function SettingsScreen() {
                 isTv ? (
                   <>
                     <Text className="text-sm text-muted-foreground">
-                      In-app install is not supported on Fire Stick. Use the Downloader app to install the new APK.
+                      In-app install is not supported on Fire Stick. Use the Downloader app to install the new APK from the release page.
                     </Text>
-                    <Button onPress={onTvUpdate}>Open Downloader / Release page</Button>
-                    <Button variant="tinted" onPress={() => openUpdate(info.url)}>
-                      Open release page
-                    </Button>
+                    <Button onPress={onTvUpdate}>Open release page</Button>
                     {showWhatsNew && info.notes ? (
                       <View className="mt-2 p-3 bg-secondary rounded-lg">
                         <Text className="font-semibold mb-1">What's new</Text>
