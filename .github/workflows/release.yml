@@ -19,12 +19,20 @@ jobs:
         with:
           node-version: 20
 
+      - name: Cache npm dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('expo/package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-
+
       - name: Install Expo CLI
         run: npm install -g eas-cli
 
       - name: Install dependencies
         working-directory: expo
-        run: npm install --legacy-peer-deps || npm install
+        run: npm install --legacy-peer-deps --prefer-offline --no-audit || npm install
 
       - name: Build Android APK with EAS
         working-directory: expo
@@ -55,17 +63,9 @@ jobs:
             echo "No finished build found."
             exit 1
           fi
-          # Download without --output flag, then copy from cache
-          eas build:download --id "$BUILD_ID"
-          # Find the downloaded APK and copy it
-          APK_PATH=$(find /tmp -name "*.apk" -type f 2>/dev/null | head -1)
-          if [ -n "$APK_PATH" ]; then
-            cp "$APK_PATH" apk/app.apk
-            echo "Copied APK from $APK_PATH"
-          else
-            echo "APK not found in /tmp"
-            find / -name "*.apk" -type f 2>/dev/null | head -5
-          fi
+          eas build:download --id "$BUILD_ID" --output apk/app.apk || eas build:download --id "$BUILD_ID"
+          ls -la apk/ || true
+          find . -name "*.apk" -exec mv {} apk/ \; 2>/dev/null || true
           ls -la apk/ || true
 
       - name: Create GitHub Release
@@ -76,5 +76,6 @@ jobs:
           generate_release_notes: true
           files: |
             expo/apk/*.apk
+            expo/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
