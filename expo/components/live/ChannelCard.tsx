@@ -17,16 +17,16 @@ export function ChannelCard({ channel }: { channel: Channel }) {
       accessibilityRole="button"
       accessibilityLabel={`${channel.name}. Plays the channel`}
       onPress={() => router.push({ pathname: "/live/play/[id]", params: { id: channel.id, name: channel.name } })}
-      className="flex-1 m-1.5 rounded-xl overflow-hidden bg-card border border-border active:opacity-80"
+      className="w-full rounded-xl overflow-hidden bg-card border border-border active:opacity-80"
     >
-      <View className="aspect-video bg-muted items-center justify-center">
+      <View style={{ width: "100%", aspectRatio: 16 / 9 }} className="bg-muted items-center justify-center">
         {channel.logo ? (
           <Image source={{ uri: channel.logo }} style={{ width: "80%", height: "70%" }} contentFit="contain" />
         ) : (
           <SymbolView {...symbolProps("tv")} size={32} tintColor={c.mutedForeground} />
         )}
       </View>
-      <View className="p-2.5">
+      <View className="p-2.5 min-h-[48px] justify-center">
         <Text numberOfLines={2} className="text-sm font-semibold leading-tight">
           {channel.name}
         </Text>
