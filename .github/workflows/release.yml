@@ -28,12 +28,20 @@ jobs:
         working-directory: expo
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          TAG_VERSION: ${{ github.ref_name }}
         run: |
           set -x
           if [ -z "$EXPO_TOKEN" ]; then
             echo "EXPO_TOKEN is not set."
             exit 1
           fi
+          # Automatically set app.json version to match the release tag (stripping 'v')
+          node -e "
+            const fs = require('fs');
+            const p = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+            p.expo.version = process.env.TAG_VERSION.replace(/^v/i, '');
+            fs.writeFileSync('app.json', JSON.stringify(p, null, 2));
+          "
           if ! grep -q projectId app.json; then
             eas init --account wm202s-team --non-interactive --force || true
           fi
