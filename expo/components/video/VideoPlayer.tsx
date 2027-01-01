@@ -2,7 +2,9 @@ import { WebView } from "react-native-webview";
 
 import { useThemeColors } from "@/lib/theme";
 
-const REFERER_URL = "https://www.youtube.com"; // or your app's https URL/bundle origin
+// Give YouTube a stable, real app origin and matching Referer. A YouTube
+// origin here makes Android WebView embeds fail with player error 152-4.
+const APP_ORIGIN = "https://app.pcc2f03ea24a5462dae1ea178d86d19f4";
 
 /** The video in YouTube's embed player, staying inside the app. */
 export function VideoPlayer({ videoId }: { videoId: string }) {
@@ -21,7 +23,7 @@ export function VideoPlayer({ videoId }: { videoId: string }) {
     </head>
     <body>
       <iframe
-        src="https://www.youtube.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&modestbranding=1"
+        src="https://www.youtube.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&origin=${APP_ORIGIN}"
         referrerpolicy="strict-origin-when-cross-origin"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         allowfullscreen
@@ -31,7 +33,7 @@ export function VideoPlayer({ videoId }: { videoId: string }) {
   `;
   return (
     <WebView
-      source={{ html, baseUrl: REFERER_URL }}
+      source={{ html, baseUrl: APP_ORIGIN }}
       originWhitelist={["*"]}
       style={{ flex: 1, backgroundColor: c.background }}
       allowsInlineMediaPlayback
