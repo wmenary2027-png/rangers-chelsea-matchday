@@ -4,7 +4,6 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import type { ClubKey, Match } from "./football";
 import { findHighlight } from "./highlights";
-import { useTvMode } from "./device";
 
 const KEY = "highlights:v2";
 const HOUR = 3_600_000;
@@ -98,12 +97,13 @@ export function useHighlight(match: Match | undefined): Highlight {
     () => version,
   );
   const played = match?.state === "finished";
-  const tvMode = useTvMode();
   useEffect(() => {
-    // Fire TV has a remote-driven UI and slower WebView/network stack. Do not queue
-    // searches for every visible match while browsing; resolve a video when requested.
-    if (match && played && !tvMode) void lookUp(match);
-  }, [match?.id, played, tvMode]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!match || !played) return;
+    // Background lookup (already serialised one-at-a-time) so thumbnails fill in and
+    // opening a highlight is instant once the video id is cached. Works the same on
+    // phone and TV; the sequential chain keeps YouTube traffic gentle on Fire Stick.
+    void lookUp(match);
+  }, [match?.id, played]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!match || !played) return { looking: false };
   const entry = entries[match.id];
   return { videoId: entry?.id, title: entry?.title, looking: !entry && !unreachable };
