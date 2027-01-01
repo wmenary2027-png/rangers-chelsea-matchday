@@ -1,12 +1,14 @@
+import { useState } from "react";
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
-import { Text as RNText, View } from "react-native";
+import { ActivityIndicator, Text as RNText, View } from "react-native";
 import { Pressable } from "@/components/ui/Pressable";
 
 import { ClubScreen, SectionTitle } from "@/components/match/ClubScreen";
 import { CoverNote } from "@/components/match/MatchHero";
 import { Text } from "@/components/ui/Text";
 import { shortDate } from "@/lib/dates";
+import { useTvMode } from "@/lib/device";
 import type { ClubKey, Match } from "@/lib/football";
 import { thumbnailUrl } from "@/lib/highlights";
 import { symbolProps } from "@/lib/symbols";
@@ -16,10 +18,24 @@ import { openHighlights, useHighlight, useHighlightsUnreachable } from "@/lib/us
 const scoreline = (m: Match) => `${m.home.name} ${m.home.score ?? ""}–${m.away.score ?? ""} ${m.away.name}`;
 
 /** The video's own picture with a play mark, or a quiet block while it is being found or when there is none. */
-function Thumb({ match, width, onCover = false }: { match: Match; width: number | "100%"; onCover?: boolean }) {
+function Thumb({
+  match,
+  width,
+  onCover = false,
+  focused = false,
+}: {
+  match: Match;
+  width: number | "100%";
+  onCover?: boolean;
+  focused?: boolean;
+}) {
   const c = useThemeColors();
+  const tv = useTvMode();
   const { videoId, looking } = useHighlight(match);
   const fill = onCover ? cover.fill : c.muted;
+  // On TV the play mark only appears on the focused row (loading takes a while, so the cue is clearer).
+  // On phone it always shows once the video is known.
+  const showPlay = videoId && (!tv || focused);
   return (
     <View
       style={{ width, aspectRatio: 16 / 9, borderRadius: onCover ? 16 : 10, backgroundColor: fill, overflow: "hidden" }}
@@ -33,17 +49,30 @@ function Thumb({ match, width, onCover = false }: { match: Match; width: number 
           transition={200}
         />
       ) : null}
-      {looking ? null : (
+      {looking ? (
+        <ActivityIndicator size="small" color={onCover ? cover.ink : c.mutedForeground} />
+      ) : showPlay ? (
         <View
-          style={{ width: onCover ? 56 : 32, height: onCover ? 56 : 32, borderRadius: 28, backgroundColor: videoId ? cover.scrim : "transparent" }}
+          style={{
+            width: onCover ? 56 : 32,
+            height: onCover ? 56 : 32,
+            borderRadius: 28,
+            backgroundColor: cover.scrim,
+          }}
           className="items-center justify-center"
         >
           <SymbolView
-            {...symbolProps(videoId ? "play.fill" : "soccerball")}
+            {...symbolProps("play.fill")}
             size={onCover ? 26 : 16}
-            tintColor={videoId || onCover ? cover.ink : c.mutedForeground}
+            tintColor={cover.ink}
           />
         </View>
+      ) : videoId ? null : (
+        <SymbolView
+          {...symbolProps("soccerball")}
+          size={onCover ? 26 : 16}
+          tintColor={c.mutedForeground}
+        />
       )}
     </View>
   );
@@ -55,14 +84,17 @@ function label(match: Match, found: boolean) {
 
 function Latest({ match, club }: { match: Match; club: ClubKey }) {
   const { videoId } = useHighlight(match);
+  const [focused, setFocused] = useState(false);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label(match, !!videoId)}
       onPress={() => void openHighlights(match, club)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       className="active:opacity-70"
     >
-      <Thumb match={match} width="100%" onCover />
+      <Thumb match={match} width="100%" onCover focused={focused} />
       <RNText
         numberOfLines={1}
         adjustsFontSizeToFit
@@ -79,14 +111,17 @@ function Latest({ match, club }: { match: Match; club: ClubKey }) {
 
 function Row({ match, club }: { match: Match; club: ClubKey }) {
   const { videoId } = useHighlight(match);
+  const [focused, setFocused] = useState(false);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label(match, !!videoId)}
       onPress={() => void openHighlights(match, club)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       className="min-h-[84px] flex-row items-center gap-item bg-background px-margin py-stack active:bg-secondary"
     >
-      <Thumb match={match} width={120} />
+      <Thumb match={match} width={120} focused={focused} />
       <View className="flex-1">
         <Text numberOfLines={2} className="text-[17px] font-semibold leading-[22px]">
           {scoreline(match)}
