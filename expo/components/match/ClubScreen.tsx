@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useClub } from "@/lib/club";
 import { clockTime } from "@/lib/dates";
+import { useTvMode } from "@/lib/device";
 import type { Club, ClubData } from "@/lib/football";
 import { refresh, useClubData } from "@/lib/store";
 import { cover } from "@/lib/theme";
@@ -47,6 +48,7 @@ export function ClubScreen<T>({ hero, above, lead, rows, renderRow, keyOf, separ
   const { data, loading, failed } = useClubData(club.key);
   const [pulling, setPulling] = useState(false);
   const focused = useIsFocused();
+  const tv = useTvMode();
 
   const onRefresh = useCallback(() => {
     setPulling(true);
@@ -111,6 +113,12 @@ export function ClubScreen<T>({ hero, above, lead, rows, renderRow, keyOf, separ
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustContentInsets={false}
         contentContainerStyle={{ paddingBottom: bottom + 32 }}
+        // Lighter on Fire Stick: recycle off-screen rows and render smaller batches.
+        removeClippedSubviews={tv}
+        windowSize={tv ? 5 : 21}
+        initialNumToRender={tv ? 8 : 10}
+        maxToRenderPerBatch={tv ? 4 : 10}
+        updateCellsBatchingPeriod={tv ? 50 : 50}
         refreshControl={
           <RefreshControl refreshing={pulling} onRefresh={onRefresh} tintColor={cover.ink} colors={[cover[club.key]]} />
         }
