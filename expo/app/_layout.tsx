@@ -98,6 +98,8 @@ export default function RootLayout() {
                           headerShown: false,
                           headerBackTitle: "Back",
                           headerShadowVisible: false,
+                          // Instant on TV — slide animations feel laggy on Fire Stick.
+                          animation: mode === "tv" ? "none" : undefined,
                           ...platformStackOptions,
                         }}
                       >
