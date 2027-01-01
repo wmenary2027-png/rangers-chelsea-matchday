@@ -1,12 +1,16 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { useEffect, useSyncExternalStore } from "react";
+import { Platform } from "react-native";
 
 import type { ClubKey, Match } from "./football";
 import { findHighlight } from "./highlights";
+import { looksLikeTv } from "./device";
 
 const KEY = "highlights:v2";
 const HOUR = 3_600_000;
+// Phone can handle a few in parallel; TV stays serial to stay gentle.
+const MAX_CONCURRENT = looksLikeTv || (Platform.OS === "android" && Platform.isTV) ? 1 : 3;
 
 interface Entry {
   /** The video, when one was found. */
@@ -21,7 +25,8 @@ let restored: Promise<void> | undefined;
 // Set when YouTube cannot be asked from here at all, so the rows stop waiting on it.
 let unreachable = false;
 const pending = new Map<string, Promise<Entry | undefined>>();
-let chain: Promise<unknown> = Promise.resolve();
+let active = 0;
+const queue: Array<() => void> = [];
 const listeners = new Set<() => void>();
 let version = 0;
 
@@ -48,31 +53,58 @@ function settled(match: Match, entry: Entry | undefined, now: number): boolean {
   return now - entry.at < (recent ? 2 : 7 * 24) * HOUR;
 }
 
-/** Looks one match up, one at a time across the whole app. */
+function drain() {
+  while (active < MAX_CONCURRENT && queue.length > 0) {
+    const next = queue.shift();
+    if (next) next();
+  }
+}
+
+/** Looks one match up. Limited concurrency so phone is faster and TV stays gentle. */
 function lookUp(match: Match): Promise<Entry | undefined> {
   const running = pending.get(match.id);
   if (running) return running;
-  const job = chain.then(async () => {
-    await restore();
-    const known = entries[match.id];
-    if (settled(match, known, Date.now()) || unreachable) return known;
+
+  let resolve!: (v: Entry | undefined) => void;
+  const promise = new Promise<Entry | undefined>((r) => {
+    resolve = r;
+  });
+  pending.set(match.id, promise);
+
+  const run = async () => {
+    active += 1;
     try {
-      const video = await findHighlight(match);
-      const entry: Entry = { id: video?.id, title: video?.title, at: Date.now() };
-      entries = { ...entries, [match.id]: entry };
-      AsyncStorage.setItem(KEY, JSON.stringify(entries)).catch(() => {});
-      return entry;
-    } catch {
-      unreachable = true;
-      return known;
+      await restore();
+      const known = entries[match.id];
+      if (settled(match, known, Date.now()) || unreachable) {
+        resolve(known);
+        return;
+      }
+      try {
+        const video = await findHighlight(match);
+        const entry: Entry = { id: video?.id, title: video?.title, at: Date.now() };
+        entries = { ...entries, [match.id]: entry };
+        AsyncStorage.setItem(KEY, JSON.stringify(entries)).catch(() => {});
+        resolve(entry);
+      } catch {
+        unreachable = true;
+        resolve(known);
+      }
     } finally {
+      active -= 1;
       pending.delete(match.id);
       changed();
+      drain();
     }
-  });
-  pending.set(match.id, job);
-  chain = job.catch(() => {});
-  return job;
+  };
+
+  if (active < MAX_CONCURRENT) {
+    void run();
+  } else {
+    queue.push(() => void run());
+  }
+
+  return promise;
 }
 
 function subscribe(listener: () => void) {
@@ -99,9 +131,6 @@ export function useHighlight(match: Match | undefined): Highlight {
   const played = match?.state === "finished";
   useEffect(() => {
     if (!match || !played) return;
-    // Background lookup (already serialised one-at-a-time) so thumbnails fill in and
-    // opening a highlight is instant once the video id is cached. Works the same on
-    // phone and TV; the sequential chain keeps YouTube traffic gentle on Fire Stick.
     void lookUp(match);
   }, [match?.id, played]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!match || !played) return { looking: false };
