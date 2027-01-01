@@ -43,7 +43,8 @@ async function fetchCareer(playerId: string): Promise<{ name: string; photo?: st
 }
 
 export default function PlayerScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; club?: string }>();
+  const id = params.id;
   const insets = useSafeAreaInsets();
   const [data, setData] = useState<{ name: string; photo?: string; seasons: Season[] } | null>(null);
   const [loading, setLoading] = useState(true);
