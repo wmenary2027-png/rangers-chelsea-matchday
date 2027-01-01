@@ -55,9 +55,17 @@ jobs:
             echo "No finished build found."
             exit 1
           fi
-          eas build:download --id "$BUILD_ID" --output apk/app.apk || eas build:download --id "$BUILD_ID"
-          ls -la apk/ || true
-          find . -name "*.apk" -exec mv {} apk/ \; 2>/dev/null || true
+          # Download without --output flag, then copy from cache
+          eas build:download --id "$BUILD_ID"
+          # Find the downloaded APK and copy it
+          APK_PATH=$(find /tmp -name "*.apk" -type f 2>/dev/null | head -1)
+          if [ -n "$APK_PATH" ]; then
+            cp "$APK_PATH" apk/app.apk
+            echo "Copied APK from $APK_PATH"
+          else
+            echo "APK not found in /tmp"
+            find / -name "*.apk" -type f 2>/dev/null | head -5
+          fi
           ls -la apk/ || true
 
       - name: Create GitHub Release
@@ -68,6 +76,5 @@ jobs:
           generate_release_notes: true
           files: |
             expo/apk/*.apk
-            expo/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
