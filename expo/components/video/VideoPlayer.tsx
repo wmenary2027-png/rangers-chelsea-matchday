@@ -8,7 +8,7 @@ import { useThemeColors } from "@/lib/theme";
 // origin here makes Android WebView embeds fail with player error 152-4.
 const APP_ORIGIN = "https://app.pcc2f03ea24a5462dae1ea178d86d19f4";
 
-/** The video in YouTube's embed player, staying inside the app. */
+/** The video in YouTube's embed player, staying inside the app. Captions forced off. */
 export function VideoPlayer({ videoId }: { videoId: string }) {
   const c = useThemeColors();
   const [loading, setLoading] = useState(true);
@@ -22,16 +22,39 @@ export function VideoPlayer({ videoId }: { videoId: string }) {
       <style>
         * { margin: 0; padding: 0; }
         html, body { width: 100%; height: 100%; background: #000; }
-        iframe { width: 100%; height: 100%; border: none; }
+        #player { width: 100%; height: 100%; }
       </style>
     </head>
     <body>
-      <iframe
-        src="https://www.youtube.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&cc_load_policy=0&origin=${APP_ORIGIN}"
-        referrerpolicy="strict-origin-when-cross-origin"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        allowfullscreen
-      ></iframe>
+      <div id="player"></div>
+      <script src="https://www.youtube.com/iframe_api"></script>
+      <script>
+        var player;
+        function onYouTubeIframeAPIReady() {
+          player = new YT.Player('player', {
+            videoId: '${videoId}',
+            playerVars: {
+              autoplay: 1,
+              playsinline: 1,
+              rel: 0,
+              modestbranding: 1,
+              cc_load_policy: 0,
+              iv_load_policy: 3,
+              origin: '${APP_ORIGIN}'
+            },
+            events: {
+              onReady: function(e) {
+                // Force captions off as soon as the player is ready
+                try {
+                  e.target.setOption('captions', 'track', {});
+                  e.target.setOption('captions', 'reload', true);
+                } catch (err) {}
+                e.target.playVideo();
+              }
+            }
+          });
+        }
+      </script>
     </body>
     </html>
   `;
