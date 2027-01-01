@@ -35,6 +35,7 @@ jobs:
         run: npm install --legacy-peer-deps --prefer-offline --no-audit || npm install
 
       - name: Build Android APK with EAS
+        id: build
         working-directory: expo
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -45,7 +46,6 @@ jobs:
             echo "EXPO_TOKEN is not set."
             exit 1
           fi
-          # Automatically set app.json version to match the release tag (stripping 'v')
           node -e "
             const fs = require('fs');
             const p = JSON.parse(fs.readFileSync('app.json', 'utf8'));
@@ -59,20 +59,23 @@ jobs:
           mkdir -p apk
           eas build:list --platform android --status finished --limit 1 --json > build.json
           BUILD_ID=$(jq -r '.[0].id // empty' build.json)
+          ARTIFACT_URL=$(jq -r '.[0].artifacts.buildUrl // empty' build.json)
           if [ -z "$BUILD_ID" ]; then
             echo "No finished build found."
             exit 1
           fi
-          # Download APK (goes to cache folder)
+          echo "BUILD_ID=$BUILD_ID" >> $GITHUB_OUTPUT
+          echo "ARTIFACT_URL=$ARTIFACT_URL" >> $GITHUB_OUTPUT
           eas build:download --id "$BUILD_ID"
-          # Find and copy the APK from cache
           APK_FILE=$(find /tmp/runner -name "*.apk" -type f 2>/dev/null | head -1)
           if [ -n "$APK_FILE" ]; then
             cp "$APK_FILE" apk/app.apk
             echo "Copied APK to apk/app.apk"
           else
-            echo "APK not found, searching wider..."
-            find /tmp -name "*.apk" -type f 2>/dev/null | head -3
+            echo "Local APK not found, downloading from Expo URL..."
+            if [ -n "$ARTIFACT_URL" ]; then
+              curl -L -o apk/app.apk "$ARTIFACT_URL" || true
+            fi
           fi
           ls -la apk/
 
@@ -82,6 +85,8 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
           generate_release_notes: true
+          body: |
+            Direct Expo download: ${{ steps.build.outputs.ARTIFACT_URL }}
           files: |
             expo/apk/*.apk
         env:
