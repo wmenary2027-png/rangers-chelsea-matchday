@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { usePlatformTabsOptions } from "@/components/native";
 import { Pressable } from "@/components/ui/Pressable";
 import { Text } from "@/components/ui/Text";
-import { setDeviceMode, useTvMode } from "@/lib/device";
+import { useTvMode } from "@/lib/device";
 import { tabs, useTabColors } from "@/lib/tabs";
 
 export default function TabsLayout() {
@@ -52,9 +52,6 @@ export default function TabsLayout() {
         <View className="gap-2">
           <Pressable onPress={() => router.push("/settings")} className="p-3.5 rounded-xl bg-secondary">
             <Text className="text-base font-semibold text-foreground text-center">Settings</Text>
-          </Pressable>
-          <Pressable onPress={() => setDeviceMode("phone")} className="p-3.5 rounded-xl bg-secondary">
-            <Text className="text-base font-semibold text-foreground text-center">Switch to Phone</Text>
           </Pressable>
         </View>
       </View>
