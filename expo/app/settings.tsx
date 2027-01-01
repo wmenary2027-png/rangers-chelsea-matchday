@@ -1,12 +1,12 @@
 import { Stack } from "expo-router";
 import { useState, useEffect } from "react";
-import { ScrollView, View, Pressable, Linking } from "react-native";
+import { ScrollView, View, Pressable, Linking, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
-import { setDeviceMode, useDevice } from "@/lib/device";
+import { setDeviceMode, useDevice, looksLikeTv } from "@/lib/device";
 import { setPlayerSettings, usePlayerSettings, type ContentFit, type StreamForm } from "@/lib/playerSettings";
 import { checkForUpdate, downloadAndInstall, openUpdate, type UpdateInfo } from "@/lib/updates";
 import { useXtream } from "@/lib/useXtream";
@@ -34,7 +34,8 @@ async function openReleaseForDownloader(releaseUrl: string) {
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { mode } = useDevice();
-  const isTv = mode === "tv";
+  // Use the real device type, not the user-chosen layout. Phones always get in-app install.
+  const isRealTv = looksLikeTv || (Platform.OS === "android" && Platform.isTV);
   const settings = usePlayerSettings();
   const tv = useXtream();
   const [checking, setChecking] = useState(false);
@@ -114,7 +115,7 @@ export default function SettingsScreen() {
             <View className="mt-3 gap-2">
               <Text className={info.hasUpdate ? "text-primary" : "text-muted-foreground"}>{info.message}</Text>
               {info.hasUpdate ? (
-                isTv ? (
+                isRealTv ? (
                   <>
                     <Text className="text-sm text-muted-foreground">
                       In-app install is not supported on Fire Stick. Use the Downloader app to install the new APK from the release page.
