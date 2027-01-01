@@ -34,7 +34,7 @@ const keeper: [string, string][] = [
 type CareerSpell = { years: string; club: string; appearances?: string; goals?: string };
 
 function cleanWiki(value: string): string {
-  return value.replace(/\\[\\[([^\\]|]+\\|([^\\]]+)\\]\\]/g, "$2").replace(/\\[\\[([^\\]]+)\\]\\]/g, "$1").replace(/<ref[^>]*>[\\s\\S]*?<\\/ref>/g, "").replace(/<ref[^/]*\\/>/g, "").replace(/'''+/g, "").replace(/&nbsp;/g, " ").replace(/\\{\\{[^{}]*\\}\\}/g, "").trim();
+  return value.replace(/\[\[([^\]|]+\|([^\]]+)\]\]/g, "$2").replace(/\[\[([^\]]+)\]\]/g, "$1").replace(/<ref[^>]*>[\s\S]*?<\/ref>/g, "").replace(/<ref[^/]*\/>/g, "").replace(/'{2,}/g, "").replace(/&nbsp;/g, " ").replace(/\{\{[^{}]*\}\}/g, "").trim();
 }
 
 async function fetchCareer(name: string): Promise<CareerSpell[]> {
@@ -47,17 +47,15 @@ async function fetchCareer(name: string): Promise<CareerSpell[]> {
   if (!response.ok) throw new Error("Wikipedia career record unavailable");
   const page = await response.json();
   const source: string = page?.parse?.wikitext?.["*"] ?? "";
-  const infobox = source.match(/\\{\\{\\s*(?:Infobox football biography|Infobox football player)[\\s\\S]*?\\n\\}\\}/i)?.[0] ?? source;
+  const infobox = source.match(/\{\{\s*(?:Infobox football biography|Infobox football player)[\s\S]*?\n\}\}/i)?.[0] ?? source;
   const spells: CareerSpell[] = [];
   const field = (key: string) => infobox.match(new RegExp("\\|\\s*" + key + "\\s*=\\s*([^\\n]+)", "i"))?.[1]?.trim();
   for (let i = 1; i <= 25; i++) {
     const years = field("years" + i);
     const club = field("clubs" + i);
     if (!years || !club) continue;
-    const appearances = field("caps" + i);
-    const goals = field("goals" + i);
-    const clean = (v?: string) => v ? cleanWiki(v.replace(/^<br\\s*\\/?>(.*)$/i, "$1").replace(/<br\\s*\\/?>(.*)$/i, "$1")) : undefined;
-    spells.push({ years: clean(years) ?? years, club: clean(club) ?? club, appearances: clean(appearances), goals: clean(goals) });
+    const clean = (v?: string) => v ? cleanWiki(v.replace(/<br\s*\/?>/gi, " ")) : undefined;
+    spells.push({ years: clean(years) ?? years, club: clean(club) ?? club, appearances: clean(field("caps" + i)), goals: clean(field("goals" + i)) });
   }
   return spells;
 }
