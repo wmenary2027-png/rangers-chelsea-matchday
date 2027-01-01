@@ -50,6 +50,13 @@
       "when": 1798560867071,
       "tag": "0006_add_summary_attempted_at",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798771867547,
+      "tag": "0007_device_settings_sync",
+      "breakpoints": true
     }
   ]
 }

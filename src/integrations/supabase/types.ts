@@ -48,6 +48,25 @@ export type Database = {
         }
         Relationships: []
       }
+      device_sync: {
+        Row: {
+          code_hash: string
+          settings: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code_hash: string
+          settings: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          code_hash?: string
+          settings?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: []
+      }
       match_summaries: {
         Row: {
           attempted_at: string | null
@@ -174,12 +193,31 @@ export type Database = {
         }
         Relationships: []
       }
+      sync_attempts: {
+        Row: {
+          attempts: number
+          caller: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          caller: string
+          window_start: string
+        }
+        Update: {
+          attempts?: number
+          caller?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      count_sync_attempt: { Args: { p_caller: string }; Returns: number }
     }
     Enums: {
       [_ in never]: never
