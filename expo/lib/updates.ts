@@ -1,6 +1,6 @@
 import Constants from "expo-constants";
 import { Linking, Platform } from "react-native";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import * as IntentLauncher from "expo-intent-launcher";
 
 const REPO = "wmenary2027-png/rangers-chelsea-matchday";
@@ -31,7 +31,7 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
         current,
         hasUpdate: false,
         url: RELEASES_URL,
-        message: `No releases found. You're on ${current}. Create a release with a tag higher than ${current}.`,
+        message: `No releases found. You're on ${current}.`,
       };
     }
 
@@ -52,7 +52,7 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
     };
     const raw = data.tag_name ?? data.name ?? "";
     const latest = raw.replace(/^v/i, "").trim();
-    const hasUpdate = latest && isNewer(latest, current);
+    const hasUpdate = Boolean(latest && isNewer(latest, current));
     const apk = data.assets?.find((a) => a.name.endsWith(".apk"));
     return {
       current,
@@ -95,11 +95,6 @@ function normalize(v: string): number[] {
     .map((n) => parseInt(n, 10) || 0);
 }
 
-async function followRedirect(url: string): Promise<string> {
-  const res = await fetch(url, { method: "HEAD", redirect: "follow" });
-  return res.url;
-}
-
 /** Download the APK and open the system installer. */
 export async function downloadAndInstall(apkUrl: string, fallbackUrl: string): Promise<{ ok: boolean; message: string }> {
   if (Platform.OS !== "android") {
@@ -107,9 +102,8 @@ export async function downloadAndInstall(apkUrl: string, fallbackUrl: string): P
     return { ok: false, message: "Install is only supported on Android." };
   }
   try {
-    const directUrl = await followRedirect(apkUrl);
-    const fileUri = FileSystem.cacheDirectory + "update.apk";
-    const download = await FileSystem.downloadAsync(directUrl, fileUri);
+    const fileUri = `${FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? ""}update.apk`;
+    const download = await FileSystem.downloadAsync(apkUrl, fileUri);
     const contentUri = await FileSystem.getContentUriAsync(download.uri);
     try {
       await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
@@ -125,7 +119,7 @@ export async function downloadAndInstall(apkUrl: string, fallbackUrl: string): P
       });
     }
     return { ok: true, message: "Download finished. Confirm the install." };
-  } catch (e) {
+  } catch {
     await Linking.openURL(fallbackUrl);
     return { ok: false, message: "Couldn't install in the app. Opening the release page." };
   }
