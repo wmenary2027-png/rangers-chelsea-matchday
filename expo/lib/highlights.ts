@@ -116,7 +116,7 @@ export function pickHighlight(match: Match, videos: Video[], now: number): Video
     if (video.seconds !== undefined && (video.seconds < 60 || video.seconds > 45 * 60)) return;
     // Published before kick-off, or long after: another season's meeting of the same two clubs.
     if (video.age && (matchAge < video.age[0] - 2 || matchAge > video.age[1] + 3)) return;
-    const scores = [...title.matchAll(/\b(\d{1,2})\s?[-–:]\s?(\d{1,2})\b/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    const scores = [...title.matchAll(/\b(\d{1,2})\s?[-\u2013:]\s?(\d{1,2})\b/g)].map((m) => [Number(m[1]), Number(m[2])]);
     const right = scores.some(([x, y]) => (x === h && y === a) || (x === a && y === h));
     if (scores.length > 0 && !right) return;
     const points = (right ? 4 : 0) + (official.test(video.channel) ? 3 : 0) + (title.includes("highlight") ? 2 : 0) + (video.age ? 1 : 0) - rank * 0.1;
@@ -126,7 +126,10 @@ export function pickHighlight(match: Match, videos: Video[], now: number): Video
 }
 
 export const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
+/** Medium quality (320×180). Good balance of size and clarity. */
 export const thumbnailUrl = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+/** Smaller still (120×90). Faster on Fire Stick. */
+export const thumbnailUrlSmall = (id: string) => `https://i.ytimg.com/vi/${id}/default.jpg`;
 
 /** Asks YouTube for videos. Throws when YouTube cannot be reached from here (a browser is refused). */
 export async function searchVideos(query: string): Promise<Video[]> {
