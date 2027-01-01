@@ -10,8 +10,8 @@ import { Text } from "@/components/ui/Text";
 import { useClub } from "@/lib/club";
 import { ClassicRow } from "@/components/club/ClassicRow";
 import { type Classic, classicHours, classics, featured } from "@/lib/classics";
+import { useTvMode } from "@/lib/device";
 import type { ClubKey } from "@/lib/football";
-import { thumbnailUrl } from "@/lib/highlights";
 import { histories } from "@/lib/history";
 import { type Honour, newMoments } from "@/lib/honours";
 import { type Manager, managers, type Scorer, tenure, topScorers } from "@/lib/people";
@@ -61,6 +61,7 @@ function initials(name: string): string {
 
 /** A person from the club's past: his picture where one is known, else his initials. */
 function Portrait({ name, photo, size }: { name: string; photo?: string; size: number }) {
+  const tv = useTvMode();
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden" }} className="items-center justify-center bg-muted">
       {photo ? (
@@ -69,7 +70,7 @@ function Portrait({ name, photo, size }: { name: string; photo?: string; size: n
           style={{ width: size, height: size }}
           contentFit="cover"
           contentPosition="top"
-          transition={200}
+          transition={tv ? 0 : 200}
         />
       ) : (
         <Text style={{ fontFamily: fonts.display, fontSize: size * 0.38, lineHeight: size * 0.5 }} className="text-primary">
