@@ -10,10 +10,8 @@ import { looksLikeTv } from "./device";
 const KEY = "highlights:v2";
 const HOUR = 3_600_000;
 const isTvDevice = looksLikeTv || (Platform.OS === "android" && Platform.isTV);
-// Phone can handle a few in parallel; TV stays serial to stay gentle.
-const MAX_CONCURRENT = isTvDevice ? 1 : 3;
-// On Fire Stick only auto-fetch recent matches. Older ones load when opened.
-const TV_AUTO_DAYS = 10;
+// Look up matches sequentially on TV so the network and memory stay gentle
+const MAX_CONCURRENT = isTvDevice ? 1 : 2;
 
 interface Entry {
   /** The video, when one was found. */
@@ -25,7 +23,6 @@ interface Entry {
 
 let entries: Record<string, Entry> = {};
 let restored: Promise<void> | undefined;
-// Set when YouTube cannot be asked from here at all, so the rows stop waiting on it.
 let unreachable = false;
 const pending = new Map<string, Promise<Entry | undefined>>();
 let active = 0;
@@ -56,11 +53,6 @@ function settled(match: Match, entry: Entry | undefined, now: number): boolean {
   return now - entry.at < (recent ? 2 : 7 * 24) * HOUR;
 }
 
-function recentEnoughForTvAuto(match: Match, now: number): boolean {
-  if (!isTvDevice) return true;
-  return now - new Date(match.date).getTime() < TV_AUTO_DAYS * 24 * HOUR;
-}
-
 function drain() {
   while (active < MAX_CONCURRENT && queue.length > 0) {
     const next = queue.shift();
@@ -84,7 +76,7 @@ function lookUp(match: Match): Promise<Entry | undefined> {
     try {
       await restore();
       const known = entries[match.id];
-      if (settled(match, known, Date.now()) || unreachable) {
+      if (settled(match, known, Date.now())) {
         resolve(known);
         return;
       }
@@ -93,9 +85,9 @@ function lookUp(match: Match): Promise<Entry | undefined> {
         const entry: Entry = { id: video?.id, title: video?.title, at: Date.now() };
         entries = { ...entries, [match.id]: entry };
         AsyncStorage.setItem(KEY, JSON.stringify(entries)).catch(() => {});
+        unreachable = false;
         resolve(entry);
       } catch {
-        unreachable = true;
         resolve(known);
       }
     } finally {
@@ -139,13 +131,11 @@ export function useHighlight(match: Match | undefined): Highlight {
   const played = match?.state === "finished";
   useEffect(() => {
     if (!match || !played) return;
-    // On Fire Stick only queue recent matches automatically. Older ones wait until opened.
-    if (!recentEnoughForTvAuto(match, Date.now())) return;
     void lookUp(match);
   }, [match?.id, played]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!match || !played) return { looking: false };
   const entry = entries[match.id];
-  return { videoId: entry?.id, title: entry?.title, looking: !entry && !unreachable && recentEnoughForTvAuto(match, Date.now()) };
+  return { videoId: entry?.id, title: entry?.title, looking: !entry && !unreachable };
 }
 
 /** True once YouTube has turned out to be out of reach from here. */
@@ -163,7 +153,7 @@ export function useHighlightsUnreachable(): boolean {
  * never a search.
  */
 export async function openHighlights(match: Match, club: ClubKey) {
-  const entry = entries[match.id]?.id || unreachable ? entries[match.id] : await lookUp(match).catch(() => undefined);
+  const entry = entries[match.id]?.id ? entries[match.id] : await lookUp(match).catch(() => undefined);
   if (entry?.id) {
     const title = `${match.home.name} ${match.home.score ?? ""}–${match.away.score ?? ""} ${match.away.name}`;
     router.push({ pathname: "/watch/[id]", params: { id: entry.id, title } });
