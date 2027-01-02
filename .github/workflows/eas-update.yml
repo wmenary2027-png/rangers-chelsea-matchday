@@ -28,7 +28,10 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --legacy-peer-deps
+
+      - name: Ensure expo-updates is installed
+        run: npx expo install expo-updates
 
       - name: Publish update
         run: eas update --channel preview --non-interactive --message "${{ github.event.head_commit.message }}"
