@@ -12,6 +12,13 @@
       "android",
       "web"
     ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "fallbackToCacheTimeout": 0,
+      "checkAutomatically": "ON_LOAD"
+    },
     "ios": {
       "supportsTablet": false,
       "requireFullScreen": true,
@@ -36,6 +43,7 @@
       "expo-image",
       "expo-font",
       "expo-video",
+      "expo-updates",
       [
         "expo-build-properties",
         {
