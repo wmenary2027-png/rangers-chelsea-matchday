@@ -11,7 +11,7 @@ const APP_ORIGIN = "https://app.pcc2f03ea24a5462dae1ea178d86d19f4";
 /**
  * Full-size YouTube embed.
  * Captions forced off via cc_load_policy=0 + postMessage.
- * Prefers medium quality (smoother than small when upscaled on TV, still lighter than auto).
+ * Prefers small (360p) quality so Fire Stick stops buffering.
  */
 function playerPage(videoId: string) {
   const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&iv_load_policy=3&controls=1&fs=1&enablejsapi=1&cc_load_policy=0&origin=${encodeURIComponent(APP_ORIGIN)}`;
@@ -27,7 +27,7 @@ function off(){
   send("setOption",["captions","track",{}]);
 }
 function preferQuality(){
-  send("setPlaybackQuality",["medium"]);
+  send("setPlaybackQuality",["small"]);
 }
 setTimeout(off,800);
 setTimeout(off,2000);
