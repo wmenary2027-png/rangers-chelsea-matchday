@@ -7,7 +7,7 @@ import type { ClubKey, Match } from "./football";
 import { findHighlight } from "./highlights";
 import { looksLikeTv } from "./device";
 
-const KEY = "highlights:v3";
+const KEY = "highlights:v4";
 const HOUR = 3_600_000;
 const isTvDevice = looksLikeTv || (Platform.OS === "android" && Platform.isTV);
 // Look up matches sequentially on TV so the network and memory stay gentle
@@ -21,11 +21,16 @@ const OVERRIDE_VIDEO: { id: string; title: string } | null = {
 };
 
 function isRangersDundeeThreeNil(match: Match): boolean {
+  const home = (match.home.name || "").toLowerCase();
+  const away = (match.away.name || "").toLowerCase();
+  const recent = Date.now() - new Date(match.date).getTime() < 30 * 24 * HOUR; // last ~30 days
   return (
-    match.home.name === "Rangers" &&
-    match.away.name === "Dundee" &&
+    home.includes("rangers") &&
+    away.includes("dundee") &&
+    !away.includes("united") &&
     match.home.score === 3 &&
-    match.away.score === 0
+    match.away.score === 0 &&
+    recent
   );
 }
 
@@ -176,7 +181,7 @@ export function useHighlightsUnreachable(): boolean {
 export async function openHighlights(match: Match, club: ClubKey) {
   const entry = entries[match.id]?.id ? entries[match.id] : await lookUp(match).catch(() => undefined);
   if (entry?.id) {
-    const title = `${match.home.name} ${match.home.score ?? ""}–${match.away.score ?? ""} ${match.away.name}`;
+    const title = `${match.home.name} ${match.home.score ?? ""}\u2013${match.away.score ?? ""} ${match.away.name}`;
     router.push({ pathname: "/watch/[id]", params: { id: entry.id, title } });
   } else router.push(`/match/${club}/${match.id}`);
 }
