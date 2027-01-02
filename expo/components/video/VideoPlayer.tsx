@@ -11,11 +11,24 @@ const APP_ORIGIN = "https://app.pcc2f03ea24a5462dae1ea178d86d19f4";
 /**
  * Full-size YouTube embed.
  * Captions forced off.
- * Strong preference for small/tiny quality so Fire Stick stays smooth.
+ * On TV only: force low quality so Fire Stick stays smooth. Phone keeps normal quality.
  */
-function playerPage(videoId: string) {
-  // vq=small is a hint some clients still honour.
-  const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&iv_load_policy=3&controls=1&fs=1&enablejsapi=1&cc_load_policy=0&vq=small&origin=${encodeURIComponent(APP_ORIGIN)}`;
+function playerPage(videoId: string, forceLow: boolean) {
+  const vq = forceLow ? "&vq=small" : "";
+  const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&iv_load_policy=3&controls=1&fs=1&enablejsapi=1&cc_load_policy=0${vq}&origin=${encodeURIComponent(APP_ORIGIN)}`;
+  const qualityScript = forceLow
+    ? `
+function preferQuality(){
+  send("setPlaybackQuality",["tiny"]);
+  send("setPlaybackQuality",["small"]);
+}
+setTimeout(preferQuality,800);
+setTimeout(preferQuality,1600);
+setTimeout(preferQuality,2800);
+setTimeout(preferQuality,4500);
+setTimeout(preferQuality,7000);`
+    : "";
+
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;left:0;top:0;border:0;width:100%;height:100%}</style>
 </head><body><iframe id="p" src="${src}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
@@ -27,21 +40,17 @@ function off(){
   send("unloadModule",["cc"]);
   send("setOption",["captions","track",{}]);
 }
-function preferQuality(){
-  send("setPlaybackQuality",["small"]);
-  send("setPlaybackQuality",["tiny"]);
-}
 setTimeout(off,800);
 setTimeout(off,2000);
 setTimeout(off,4000);
-setTimeout(preferQuality,1000);
-setTimeout(preferQuality,2000);
-setTimeout(preferQuality,3500);
-setTimeout(preferQuality,5500);
+${qualityScript}
 window.addEventListener("message",function(e){
   try{
     var d=JSON.parse(e.data);
-    if(d.event==="onReady"||d.info===1||d.event==="onStateChange"){ off(); preferQuality(); }
+    if(d.event==="onReady"||d.info===1||d.event==="onStateChange"){
+      off();
+      ${forceLow ? "preferQuality();" : ""}
+    }
   }catch(x){}
 });
 </script></body></html>`;
@@ -51,8 +60,8 @@ window.addEventListener("message",function(e){
 export function VideoPlayer({ videoId }: { videoId: string }) {
   const c = useThemeColors();
   const [loading, setLoading] = useState(true);
-  const html = playerPage(videoId);
   const isTv = Platform.isTV || (Platform.OS === "android" && (Platform as any).isTV);
+  const html = playerPage(videoId, isTv);
 
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
@@ -69,7 +78,7 @@ export function VideoPlayer({ videoId }: { videoId: string }) {
         cacheMode="LOAD_DEFAULT"
         mixedContentMode="compatibility"
         setSupportMultipleWindows={false}
-        androidLayerType={isTv ? "hardware" : "none"}
+        androidLayerType={isTv ? "software" : "none"}
         onLoadEnd={() => setLoading(false)}
         onError={() => setLoading(false)}
       />
