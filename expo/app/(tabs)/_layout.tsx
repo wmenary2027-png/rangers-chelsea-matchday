@@ -1,5 +1,6 @@
 import { Slot, useRouter, useSegments } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
+import { useState } from "react";
 import { View } from "react-native";
 
 import { usePlatformTabsOptions } from "@/components/native";
@@ -15,6 +16,9 @@ export default function TabsLayout() {
   const router = useRouter();
   const segments = useSegments();
   const currentTab = (segments as string[])[1] || "index";
+
+  // Only request initial focus when launching into the TV layout; once the user moves off, never fight the D-pad.
+  const [initialFocus, setInitialFocus] = useState(true);
 
   if (!isTv) {
     return (
@@ -39,7 +43,8 @@ export default function TabsLayout() {
             return (
               <Pressable
                 key={tab.name}
-                hasTVPreferredFocus={active}
+                hasTVPreferredFocus={active && initialFocus}
+                onBlur={() => setInitialFocus(false)}
                 onPress={() => router.navigate(`/(tabs)/${tab.name === "index" ? "" : tab.name}` as never)}
                 className={`p-3.5 rounded-xl flex-row items-center gap-3 ${active ? "bg-primary" : "bg-transparent"}`}
               >
