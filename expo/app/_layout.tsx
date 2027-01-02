@@ -6,8 +6,8 @@ import Constants from "expo-constants";
 import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
-import { useLayoutEffect } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { useLayoutEffect, useState } from "react";
+import { Platform, StyleSheet, TVFocusGuideView, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { LovableApiGate } from "../components/lovable-api-gate";
@@ -33,6 +33,11 @@ declare const document: {
 };
 
 const userInterfaceStyle = Constants.expoConfig?.userInterfaceStyle ?? "light";
+const focusRing = {
+  borderWidth: 3,
+  borderColor: "#ffb300",
+  borderRadius: 12,
+} as const;
 
 const homeRoutes =
   __DEV__ && isEmbeddedWeb
@@ -61,6 +66,7 @@ export default function RootLayout() {
   const entranceReady = useEntranceReady();
   const [fontsLoaded, fontsFailed] = useFonts({ BarlowCondensed_600SemiBold, BarlowCondensed_700Bold });
   const { asking, mode } = useDevice();
+  const [chooserFocus, setChooserFocus] = useState<"tv" | "phone">("tv");
 
   // Force dark theme on TV / Fire Stick so the background matches the phone.
   useLayoutEffect(() => {
@@ -125,28 +131,41 @@ export default function RootLayout() {
                     style={StyleSheet.absoluteFill}
                     className="items-center justify-center bg-black/85 px-6 z-50"
                   >
-                    <View className="w-full max-w-md rounded-2xl bg-card p-6 border border-border gap-4">
-                      <Text className="text-2xl font-bold text-foreground text-center">Choose Layout</Text>
-                      <Text className="text-muted-foreground text-center text-base">
-                        Choose how you want to use the app on this device.
-                      </Text>
-                      <View className="gap-3 pt-2">
-                        <Button
-                          hasTVPreferredFocus
-                          focusable
-                          onPress={() => setDeviceMode("tv")}
-                        >
-                          TV & Fire Stick (Remote & Widescreen)
-                        </Button>
-                        <Button
-                          focusable
-                          variant="tinted"
-                          onPress={() => setDeviceMode("phone")}
-                        >
-                          Phone (Portrait)
-                        </Button>
+                    <TVFocusGuideView
+                      autoFocus
+                      trapFocusUp
+                      trapFocusDown
+                      trapFocusLeft
+                      trapFocusRight
+                      style={{ width: "100%", maxWidth: 448 }}
+                    >
+                      <View className="w-full rounded-2xl bg-card p-6 border border-border gap-4">
+                        <Text className="text-2xl font-bold text-foreground text-center">Choose Layout</Text>
+                        <Text className="text-muted-foreground text-center text-base">
+                          Choose how you want to use the app on this device.
+                        </Text>
+                        <View className="gap-3 pt-2">
+                          <Button
+                            hasTVPreferredFocus
+                            focusable
+                            style={chooserFocus === "tv" ? focusRing : undefined}
+                            onFocus={() => setChooserFocus("tv")}
+                            onPress={() => setDeviceMode("tv")}
+                          >
+                            TV & Fire Stick (Remote & Widescreen)
+                          </Button>
+                          <Button
+                            focusable
+                            variant="tinted"
+                            style={chooserFocus === "phone" ? focusRing : undefined}
+                            onFocus={() => setChooserFocus("phone")}
+                            onPress={() => setDeviceMode("phone")}
+                          >
+                            Phone (Portrait)
+                          </Button>
+                        </View>
                       </View>
-                    </View>
+                    </TVFocusGuideView>
                   </View>
                 ) : null}
               </ThemeProvider>
