@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
+import * as IntentLauncher from "expo-intent-launcher";
 import { useEffect, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 
@@ -148,13 +149,33 @@ export function useHighlightsUnreachable(): boolean {
   return unreachable;
 }
 
+/** Open the video in VLC via a proper Android intent. Returns true if launched. */
+async function openInVlc(videoId: string): Promise<boolean> {
+  const url = `https://www.youtube.com/watch?v=${videoId}`;
+  try {
+    await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
+      data: url,
+      type: "video/*",
+      packageName: "org.videolan.vlc",
+      flags: 268435456, // FLAG_ACTIVITY_NEW_TASK
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Plays the match's highlights inside the app. A match whose video cannot be found opens its own page instead,
- * never a search.
+ * Plays the match's highlights.
+ * On TV, tries a proper VLC intent first. Falls back to the in-app player if VLC isn't available.
  */
 export async function openHighlights(match: Match, club: ClubKey) {
   const entry = entries[match.id]?.id ? entries[match.id] : await lookUp(match).catch(() => undefined);
   if (entry?.id) {
+    if (isTvDevice) {
+      const opened = await openInVlc(entry.id).catch(() => false);
+      if (opened) return;
+    }
     const title = `${match.home.name} ${match.home.score ?? ""}\u2013${match.away.score ?? ""} ${match.away.name}`;
     router.push({ pathname: "/watch/[id]", params: { id: entry.id, title } });
   } else router.push(`/match/${club}/${match.id}`);
