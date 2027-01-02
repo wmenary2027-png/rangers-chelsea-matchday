@@ -7,32 +7,11 @@ import type { ClubKey, Match } from "./football";
 import { findHighlight } from "./highlights";
 import { looksLikeTv } from "./device";
 
-const KEY = "highlights:v4";
+const KEY = "highlights:v5";
 const HOUR = 3_600_000;
 const isTvDevice = looksLikeTv || (Platform.OS === "android" && Platform.isTV);
 // Look up matches sequentially on TV so the network and memory stay gentle
 const MAX_CONCURRENT = isTvDevice ? 1 : 2;
-
-// Manual override for the recent Rangers 3-0 Dundee match so Fire Stick / TV gets an embeddable clip
-// (official ones often refuse embed on Android TV WebView while phone works).
-const OVERRIDE_VIDEO: { id: string; title: string } | null = {
-  id: "NxreE3dnH9g",
-  title: "RANGERS 3-0 DUNDEE | MIN-SU MAGIC! GERS END YEAR ON TOP!",
-};
-
-function isRangersDundeeThreeNil(match: Match): boolean {
-  const home = (match.home.name || "").toLowerCase();
-  const away = (match.away.name || "").toLowerCase();
-  const recent = Date.now() - new Date(match.date).getTime() < 30 * 24 * HOUR; // last ~30 days
-  return (
-    home.includes("rangers") &&
-    away.includes("dundee") &&
-    !away.includes("united") &&
-    match.home.score === 3 &&
-    match.away.score === 0 &&
-    recent
-  );
-}
 
 interface Entry {
   /** The video, when one was found. */
@@ -102,12 +81,7 @@ function lookUp(match: Match): Promise<Entry | undefined> {
         return;
       }
       try {
-        let video;
-        if (isRangersDundeeThreeNil(match) && OVERRIDE_VIDEO) {
-          video = OVERRIDE_VIDEO;
-        } else {
-          video = await findHighlight(match);
-        }
+        const video = await findHighlight(match);
         const entry: Entry = { id: video?.id, title: video?.title, at: Date.now() };
         entries = { ...entries, [match.id]: entry };
         AsyncStorage.setItem(KEY, JSON.stringify(entries)).catch(() => {});
