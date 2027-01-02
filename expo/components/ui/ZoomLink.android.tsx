@@ -23,10 +23,12 @@ export function ZoomLink({ href, style, accessibilityLabel, menu, children }: Zo
   const c = useThemeColors();
   const m = useMaterial();
   const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
   const pressed = useSharedValue(0);
   const layer = useAnimatedStyle(() => ({ opacity: pressed.value }));
   const card = StyleSheet.flatten(style) ?? {};
   const actions = menu?.length ? menu : undefined;
+
   return (
     <Link href={href} asChild>
       <Pressable
@@ -34,6 +36,8 @@ export function ZoomLink({ href, style, accessibilityLabel, menu, children }: Zo
         accessibilityLabel={accessibilityLabel}
         accessibilityActions={actions?.map((action) => ({ name: action.title, label: action.title }))}
         onAccessibilityAction={(event) => actions?.find((action) => action.title === event.nativeEvent.actionName)?.onPress()}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onPressIn={() => {
           pressed.value = withTiming(1, { duration: 90 });
         }}
@@ -61,6 +65,16 @@ export function ZoomLink({ href, style, accessibilityLabel, menu, children }: Zo
             layer,
           ]}
         />
+        {/* Yellow remote focus ring on TV */}
+        {focused ? (
+          <View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              { borderWidth: 3, borderColor: c.focus, borderRadius: card.borderRadius ?? 12, zIndex: 999 },
+            ]}
+          />
+        ) : null}
         {actions ? (
           <AnchoredMenu
             open={open}
