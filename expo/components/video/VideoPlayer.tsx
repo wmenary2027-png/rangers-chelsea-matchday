@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { ActivityIndicator, Linking, Platform, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { WebView } from "react-native-webview";
 
-import { Pressable } from "@/components/ui/Pressable";
 import { Text } from "@/components/ui/Text";
 import { useTvMode } from "@/lib/device";
 import { useThemeColors } from "@/lib/theme";
@@ -42,14 +41,6 @@ export function VideoPlayer({ videoId }: { videoId: string }) {
 
   const html = playerPage(videoId, tv);
 
-  const openInNativeApp = () => {
-    const intentUrl = `vnd.youtube:${videoId}`;
-    const webUrl = `https://www.youtube.com/watch?v=${videoId}`;
-    Linking.openURL(intentUrl).catch(() => {
-      void Linking.openURL(webUrl);
-    });
-  };
-
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
       <WebView
@@ -84,16 +75,6 @@ export function VideoPlayer({ videoId }: { videoId: string }) {
         >
           <ActivityIndicator size="large" color={c.primary || "#fff"} />
           <Text className="mt-4 text-sm text-muted-foreground">Loading video...</Text>
-        </View>
-      ) : null}
-
-      {/* Quick native launcher for Fire Stick / Android TV */}
-      {Platform.OS === "android" || tv ? (
-        <View className="p-3 bg-card/90 border-t border-border flex-row items-center justify-between">
-          <Text className="text-xs text-muted-foreground">Playing in app</Text>
-          <Pressable onPress={openInNativeApp} className="px-3 py-1.5 rounded-lg bg-primary">
-            <Text className="text-xs font-semibold text-primary-foreground">Open in YouTube App</Text>
-          </Pressable>
         </View>
       ) : null}
     </View>
