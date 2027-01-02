@@ -9,21 +9,38 @@ import { useThemeColors } from "@/lib/theme";
 const APP_ORIGIN = "https://app.pcc2f03ea24a5462dae1ea178d86d19f4";
 
 /**
- * A normal full-size embed. Stretching a small player made the picture huge, and locking the quality stopped it loading.
- * Captions are switched off when the player is ready.
+ * Full-size YouTube embed.
+ * Captions forced off via cc_load_policy=0 (reliable) + postMessage backup.
+ * Prefers medium quality so Fire Stick is less likely to keep buffering.
  */
 function playerPage(videoId: string) {
-  const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&iv_load_policy=3&controls=1&fs=1&enablejsapi=1&origin=${encodeURIComponent(APP_ORIGIN)}`;
+  const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&iv_load_policy=3&controls=1&fs=1&enablejsapi=1&cc_load_policy=0&origin=${encodeURIComponent(APP_ORIGIN)}`;
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;left:0;top:0;border:0;width:100%;height:100%}</style>
 </head><body><iframe id="p" src="${src}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
 <script>
 var f=document.getElementById("p");
 function send(func,args){try{f.contentWindow.postMessage(JSON.stringify({event:"command",func:func,args:args||[]}),"*");}catch(e){}}
-function off(){send("unloadModule",["captions"]);send("unloadModule",["cc"]);}
-setTimeout(off,1000);
-setTimeout(off,3000);
-window.addEventListener("message",function(e){try{var d=JSON.parse(e.data);if(d.event==="onReady"||d.info===1)off();}catch(x){}});
+function off(){
+  send("unloadModule",["captions"]);
+  send("unloadModule",["cc"]);
+  send("setOption",["captions","track",{}]);
+}
+function preferQuality(){
+  // Medium is a good balance; falls back if the stream doesn't offer it.
+  send("setPlaybackQuality",["medium"]);
+}
+setTimeout(off,800);
+setTimeout(off,2000);
+setTimeout(off,4000);
+setTimeout(preferQuality,1500);
+setTimeout(preferQuality,3500);
+window.addEventListener("message",function(e){
+  try{
+    var d=JSON.parse(e.data);
+    if(d.event==="onReady"||d.info===1){ off(); preferQuality(); }
+  }catch(x){}
+});
 </script></body></html>`;
 }
 
