@@ -9,16 +9,25 @@ import { useThemeColors } from "@/lib/theme";
 const APP_ORIGIN = "https://app.pcc2f03ea24a5462dae1ea178d86d19f4";
 
 /**
- * YouTube embed with a fixed 640×360 iframe.
- * YouTube picks a lower stream from the start instead of starting high and dropping.
- * Captions forced off. No quality postMessage calls (those were causing jitter).
+ * YouTube embed.
+ * Iframe is 640×360 so YouTube picks a lower stream, then CSS scales it to fill the screen.
+ * Captions forced off. No quality postMessage calls.
  */
 function playerPage(videoId: string) {
   const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&iv_load_policy=3&controls=1&fs=1&enablejsapi=1&cc_load_policy=0&origin=${encodeURIComponent(APP_ORIGIN)}`;
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>
-html,body{margin:0;height:100%;background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center}
-iframe{border:0;width:640px;height:360px;max-width:100%;max-height:100%}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+iframe{
+  position:absolute;
+  border:0;
+  width:640px;
+  height:360px;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%) scale(max(100vw/640,100vh/360));
+  transform-origin:center;
+}
 </style>
 </head><body><iframe id="p" src="${src}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
 <script>
