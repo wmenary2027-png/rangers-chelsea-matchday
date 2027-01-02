@@ -7,7 +7,7 @@ import type { ClubKey, Match } from "./football";
 import { findHighlight } from "./highlights";
 import { looksLikeTv } from "./device";
 
-const KEY = "highlights:v2";
+const KEY = "highlights:v3";
 const HOUR = 3_600_000;
 const isTvDevice = looksLikeTv || (Platform.OS === "android" && Platform.isTV);
 // Look up matches sequentially on TV so the network and memory stay gentle
