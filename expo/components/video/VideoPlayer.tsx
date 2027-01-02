@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Platform, View } from "react-native";
 import { WebView } from "react-native-webview";
 
 import { Text } from "@/components/ui/Text";
@@ -10,12 +10,26 @@ const APP_ORIGIN = "https://app.pcc2f03ea24a5462dae1ea178d86d19f4";
 
 /**
  * YouTube embed.
- * Iframe source is 640×360 so YouTube picks a lower stream, then scaled to fill the screen.
- * Src is set only after the container has a real size. playVideo is sent after ready.
+ * On TV: 640×360 source scaled to fill (lighter stream, less jitter).
+ * On phone: normal full-size iframe so the player UI displays correctly.
  * Captions forced off. No quality postMessage calls.
  */
-function playerPage(videoId: string) {
+function playerPage(videoId: string, isTv: boolean) {
   const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&iv_load_policy=3&controls=1&fs=1&enablejsapi=1&cc_load_policy=0&origin=${encodeURIComponent(APP_ORIGIN)}`;
+
+  if (!isTv) {
+    return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;left:0;top:0;border:0;width:100%;height:100%}</style>
+</head><body><iframe id="p" src="${src}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+<script>
+var f=document.getElementById("p");
+function send(func,args){try{f.contentWindow.postMessage(JSON.stringify({event:"command",func:func,args:args||[]}),"*");}catch(e){}}
+function off(){send("unloadModule",["captions"]);send("unloadModule",["cc"]);send("setOption",["captions","track",{}]);}
+setTimeout(off,800);setTimeout(off,2000);setTimeout(off,4000);
+window.addEventListener("message",function(e){try{var d=JSON.parse(e.data);if(d.event==="onReady"||d.info===1)off();}catch(x){}});
+</script></body></html>`;
+  }
+
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
 html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
@@ -77,7 +91,8 @@ window.addEventListener("message",function(e){
 export function VideoPlayer({ videoId }: { videoId: string }) {
   const c = useThemeColors();
   const [loading, setLoading] = useState(true);
-  const html = playerPage(videoId);
+  const isTv = Platform.isTV || (Platform.OS === "android" && (Platform as any).isTV);
+  const html = playerPage(videoId, isTv);
 
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
