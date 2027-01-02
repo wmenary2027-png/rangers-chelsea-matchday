@@ -6,20 +6,11 @@
   "build": {
     "preview": {
       "distribution": "internal",
-      "channel": "preview",
-      "node": "22.14.0",
-      "cache": {
-        "disabled": true
-      },
-      "env": {
-        "NPM_CONFIG_LEGACY_PEER_DEPS": "true"
-      },
       "android": {
         "buildType": "apk"
       }
     },
     "production": {
-      "channel": "production",
       "android": {
         "buildType": "app-bundle"
       }
