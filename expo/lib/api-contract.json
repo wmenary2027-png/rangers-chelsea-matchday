@@ -301,7 +301,7 @@
     "src/routes/api/public/fitness.ts": "sha256:6d671bb3099c548a293c03f87f236cc00094168ebab8b70e56ad894a5b07f96e",
     "src/routes/api/public/jobs/match-alerts.ts": "sha256:42513b8371d7fcad94aca04acdd22a674d585638aa83e092b919319ace862f5f",
     "src/routes/api/public/news.ts": "sha256:9ed1b7bfb82d24416d28fd52bf5e83cf7736b1fed8fd24bd80c0ffac3909044f",
-    "src/routes/api/public/summary.ts": "sha256:89601db5049ad76c2c53485bbfec88d1a1d7da23f98f2c8ad78298ae8fe62f95",
+    "src/routes/api/public/summary.ts": "sha256:5b0cf98c944b0628b9642fcd5f7d80d47a0e7b13f76ce6c1698c97699d1a467e",
     "src/routes/api/public/tv.ts": "sha256:ae015a6a3d639b223cddb96df5552b25cdc213c8ba43d78c8d66ab871ade48a5",
     "src/routes/api/public/version.ts": "sha256:a0e9680baf0700f6716d068920d21c470034b70aa4461ab38f1d02f25bf5c49b",
     "src/start.ts": "sha256:f3679c32558fb8ae503ed1d14393d10d7b8f13124769fe6cd00a862a18414679"
