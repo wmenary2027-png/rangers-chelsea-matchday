@@ -142,7 +142,7 @@ export default function HighlightsScreen() {
       keyOf={(match) => match.id}
       separator={false}
       empty=""
-      note={unreachable ? "Couldn't reach YouTube from here, so the videos are not shown yet." : "Videos from YouTube, playing here in the app."}
+      note={unreachable ? "Couldn't reach YouTube from here, so the videos are not shown yet." : "Videos from YouTube, playing here in the app. Update test."}
     />
   );
 }
