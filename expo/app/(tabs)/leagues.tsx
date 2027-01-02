@@ -151,7 +151,7 @@ function TeamDetail({ row, league, onBack }: { row: TableRow; league: League; on
         keyExtractor={(m) => m.id}
         renderItem={({ item }) => <MatchRow match={item} />}
         ListHeaderComponent={header}
-        ListEmptyComponent={loadingFixtures ? null : <Text className="text-muted-foreground px-margin">No upcoming fixtures.</Text>}
+        ListEmptyComponent={loadingFixtures ? undefined : <Text className="text-muted-foreground px-margin">No upcoming fixtures.</Text>}
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
       />
     </View>

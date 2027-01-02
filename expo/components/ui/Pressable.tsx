@@ -1,47 +1,45 @@
-import { type Ref } from "react";
-import { Platform, Pressable as NativePressable, type PressableProps, StyleSheet, View } from "react-native";
+import { type Ref, useState } from "react";
+import { Platform, Pressable as NativePressable, type PressableProps, StyleSheet, View, type ViewInstance } from "react-native";
 
 import { useTvMode } from "@/lib/device";
 import { useThemeColors } from "@/lib/theme";
 
-type Props = PressableProps & { ref?: Ref<View>; className?: string };
+type Props = PressableProps & { ref?: Ref<ViewInstance>; className?: string };
 
 /**
- * Native-driven focusable pressable.
- * Uses React Native's focus state for the ring so remote moves don't trigger a React re-render.
- * Keeps Fire Stick D-pad navigation responsive.
+ * A pressable that shows the amber ring while the remote's selection is on it.
+ * Android reports focus only through onFocus and onBlur (the press state carries no `focused`),
+ * so the ring is kept in state here; only the control gaining or losing focus re-renders.
  */
-export function Pressable({ children, style, onFocus, onBlur, ...rest }: Props) {
+export function Pressable({ children, onFocus, onBlur, ...rest }: Props) {
   const tv = useTvMode();
   const c = useThemeColors();
-  const isTv = tv || Platform.OS === "android";
+  const rings = tv || Platform.OS === "android";
+  const [focused, setFocused] = useState(false);
 
   return (
     <NativePressable
       {...rest}
-      style={style}
-      onFocus={onFocus}
-      onBlur={onBlur}
+      onFocus={(e) => {
+        if (rings) setFocused(true);
+        onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        if (rings) setFocused(false);
+        onBlur?.(e);
+      }}
     >
-      {(state) => {
-        const ring =
-          isTv && state.focused ? (
+      {(state) => (
+        <>
+          {typeof children === "function" ? children(state) : children}
+          {rings && focused ? (
             <View
               pointerEvents="none"
-              style={[
-                StyleSheet.absoluteFill,
-                { borderWidth: 3, borderColor: c.focus || "#f59e0b", borderRadius: 10, zIndex: 999 },
-              ]}
+              style={[StyleSheet.absoluteFill, { borderWidth: 3, borderColor: c.focus, borderRadius: 12, zIndex: 999 }]}
             />
-          ) : null;
-
-        return (
-          <>
-            {typeof children === "function" ? children(state) : children}
-            {ring}
-          </>
-        );
-      }}
+          ) : null}
+        </>
+      )}
     </NativePressable>
   );
 }

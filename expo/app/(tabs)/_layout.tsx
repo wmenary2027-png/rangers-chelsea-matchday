@@ -14,7 +14,7 @@ export default function TabsLayout() {
   const { accent, accentTint } = useTabColors();
   const router = useRouter();
   const segments = useSegments();
-  const currentTab = segments[1] || "index";
+  const currentTab = (segments as string[])[1] || "index";
 
   if (!isTv) {
     return (
@@ -35,7 +35,7 @@ export default function TabsLayout() {
         <View className="gap-3">
           <Text className="text-xl font-bold px-3 pb-4 text-primary">Rangers & Chelsea</Text>
           {tabs.map((tab) => {
-            const active = currentTab === tab.name || (tab.name === "index" && currentTab === "(tabs)");
+            const active = currentTab === tab.name;
             return (
               <Pressable
                 key={tab.name}

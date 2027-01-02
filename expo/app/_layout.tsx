@@ -7,7 +7,7 @@ import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
 import { useLayoutEffect, useState } from "react";
-import { Platform, StyleSheet, TVFocusGuideView, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { LovableApiGate } from "../components/lovable-api-gate";
@@ -127,6 +127,8 @@ export default function RootLayout() {
                 <ReduceMotionSync />
                 <OSBridge />
                 <StatusBar style={mode === "tv" ? "light" : "auto"} />
+                {/* Hidden while the chooser asks, so the remote cannot move onto controls underneath it. */}
+                <View style={{ flex: 1, display: asking ? "none" : "flex" }}>
                 <ClubProvider>
                   <MatchAlerts />
                   <ExpandHost>
@@ -155,6 +157,7 @@ export default function RootLayout() {
                     </LovableApiGate>
                   </ExpandHost>
                 </ClubProvider>
+                </View>
                 <ToastHost />
 
                 {/* First launch device selector */}
@@ -163,14 +166,7 @@ export default function RootLayout() {
                     style={StyleSheet.absoluteFill}
                     className="items-center justify-center bg-black/85 px-6 z-50"
                   >
-                    <TVFocusGuideView
-                      autoFocus
-                      trapFocusUp
-                      trapFocusDown
-                      trapFocusLeft
-                      trapFocusRight
-                      style={{ width: "100%", maxWidth: 448 }}
-                    >
+                    <View style={{ width: "100%", maxWidth: 448 }}>
                       <View className="w-full rounded-2xl bg-card p-6 border border-border gap-4">
                         <Text className="text-2xl font-bold text-foreground text-center">Choose Layout</Text>
                         <Text className="text-muted-foreground text-center text-base">
@@ -193,7 +189,7 @@ export default function RootLayout() {
                           />
                         </View>
                       </View>
-                    </TVFocusGuideView>
+                    </View>
                   </View>
                 ) : null}
               </ThemeProvider>
