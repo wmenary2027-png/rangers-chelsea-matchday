@@ -10,28 +10,32 @@ const APP_ORIGIN = "https://app.pcc2f03ea24a5462dae1ea178d86d19f4";
 
 /**
  * YouTube embed.
- * Iframe is 640×360 so YouTube picks a lower stream, then CSS scales it to fill the screen.
+ * Iframe source is 640×360 so YouTube picks a lower stream, then CSS scales it to fill the screen.
  * Captions forced off. No quality postMessage calls.
  */
 function playerPage(videoId: string) {
   const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&iv_load_policy=3&controls=1&fs=1&enablejsapi=1&cc_load_policy=0&origin=${encodeURIComponent(APP_ORIGIN)}`;
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
-html,body{margin:0;height:100%;background:#000;overflow:hidden}
-iframe{
-  position:absolute;
-  border:0;
-  width:640px;
-  height:360px;
-  left:50%;
-  top:50%;
-  transform:translate(-50%,-50%) scale(max(100vw/640,100vh/360));
-  transform-origin:center;
-}
+html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
+#wrap{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+iframe{border:0;width:640px;height:360px;transform-origin:center center}
 </style>
-</head><body><iframe id="p" src="${src}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+</head><body>
+<div id="wrap"><iframe id="p" src="${src}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
 <script>
 var f=document.getElementById("p");
+var wrap=document.getElementById("wrap");
+function fit(){
+  var w=wrap.clientWidth||window.innerWidth||640;
+  var h=wrap.clientHeight||window.innerHeight||360;
+  var scale=Math.max(w/640,h/360);
+  f.style.transform="scale("+scale+")";
+}
+fit();
+window.addEventListener("resize",fit);
+setTimeout(fit,500);
+setTimeout(fit,1500);
 function send(func,args){try{f.contentWindow.postMessage(JSON.stringify({event:"command",func:func,args:args||[]}),"*");}catch(e){}}
 function off(){
   send("unloadModule",["captions"]);
