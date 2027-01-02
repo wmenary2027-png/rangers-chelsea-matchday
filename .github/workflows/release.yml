@@ -32,7 +32,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: expo
-        run: npm install --legacy-peer-deps --prefer-offline --no-audit || npm install --legacy-peer-deps
+        run: npm install --legacy-peer-deps --prefer-offline --no-audit || npm install
 
       - name: Build Android APK with EAS
         id: build
