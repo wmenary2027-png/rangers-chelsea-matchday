@@ -1,13 +1,8 @@
 name: Publish OTA update
 
-# Pushes that change the app send a JavaScript update to phones and Fire Sticks
-# already on an APK that includes Expo Updates. Native changes still need a new APK.
+# Manual only for now. Automatic publishes were breaking the release flow.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "expo/**"
-      - ".github/workflows/eas-update.yml"
+  workflow_dispatch:
 
 jobs:
   update:
@@ -30,8 +25,5 @@ jobs:
       - name: Install dependencies
         run: npm install --legacy-peer-deps
 
-      - name: Check Expo config
-        run: npx expo config --type public
-
       - name: Publish update
-        run: eas update --channel preview --non-interactive --message "${{ github.event.head_commit.message }}"
+        run: eas update --channel preview --non-interactive --message "manual"
