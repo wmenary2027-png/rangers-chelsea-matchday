@@ -8,6 +8,7 @@ const LEANBACK = "android.intent.category.LEANBACK_LAUNCHER";
  * Lets TV sticks and boxes install the app and show it on their home screen: a touchscreen is not required, the
  * launcher entry is offered to TV home screens with its banner, and the screen is free to lie on its side (the app
  * turns it itself, from the layout the user chose).
+ * Also requests a larger heap and hardware acceleration so Fire OS does less GC thrashing while navigating.
  */
 module.exports = function withAndroidTv(config) {
   config = withAndroidManifest(config, (config) => {
@@ -20,6 +21,8 @@ module.exports = function withAndroidTv(config) {
     }
     const app = AndroidConfig.Manifest.getMainApplicationOrThrow(config.modResults);
     app.$["android:banner"] = "@drawable/tv_banner";
+    app.$["android:largeHeap"] = "true";
+    app.$["android:hardwareAccelerated"] = "true";
     const activity = AndroidConfig.Manifest.getMainActivityOrThrow(config.modResults);
     activity.$["android:screenOrientation"] = "unspecified";
     for (const filter of activity["intent-filter"] ?? []) {
