@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
 import { ActivityIndicator, Text as RNText, View } from "react-native";
@@ -22,21 +21,18 @@ function Thumb({
   match,
   width,
   onCover = false,
-  focused = false,
 }: {
   match: Match;
   width: number | "100%";
   onCover?: boolean;
-  focused?: boolean;
 }) {
   const c = useThemeColors();
   const tv = useTvMode();
   const { videoId, looking } = useHighlight(match);
   const fill = onCover ? cover.fill : c.muted;
-  // On TV the play mark only appears on the focused row (loading takes a while, so the cue is clearer).
-  // On phone it always shows once the video is known.
-  const showPlay = videoId && (!tv || focused);
+  const showPlay = !!videoId;
   const thumb = videoId ? (tv ? thumbnailUrlSmall(videoId) : thumbnailUrl(videoId)) : undefined;
+
   return (
     <View
       style={{ width, aspectRatio: 16 / 9, borderRadius: onCover ? 16 : 10, backgroundColor: fill, overflow: "hidden" }}
@@ -85,17 +81,14 @@ function label(match: Match, found: boolean) {
 
 function Latest({ match, club }: { match: Match; club: ClubKey }) {
   const { videoId } = useHighlight(match);
-  const [focused, setFocused] = useState(false);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label(match, !!videoId)}
       onPress={() => void openHighlights(match, club)}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
       className="active:opacity-70"
     >
-      <Thumb match={match} width="100%" onCover focused={focused} />
+      <Thumb match={match} width="100%" onCover />
       <RNText
         numberOfLines={1}
         adjustsFontSizeToFit
@@ -112,17 +105,14 @@ function Latest({ match, club }: { match: Match; club: ClubKey }) {
 
 function Row({ match, club }: { match: Match; club: ClubKey }) {
   const { videoId } = useHighlight(match);
-  const [focused, setFocused] = useState(false);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label(match, !!videoId)}
       onPress={() => void openHighlights(match, club)}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
       className="min-h-[84px] flex-row items-center gap-item bg-background px-margin py-stack active:bg-secondary"
     >
-      <Thumb match={match} width={120} focused={focused} />
+      <Thumb match={match} width={120} />
       <View className="flex-1">
         <Text numberOfLines={2} className="text-[17px] font-semibold leading-[22px]">
           {scoreline(match)}
