@@ -15,13 +15,13 @@ const TV_PLAYER_WIDTH = 640;
 
 /**
  * The page that holds the player. It owns the frame so it can size it for the device and switch captions off:
- * YouTube has no URL setting that keeps them off, only a player command, sent again while the video starts
- * because the captions part loads late.
+ * YouTube has no URL setting that keeps them off, only a player command, sent cleanly when ready without
+ * running continuous background intervals that stutter on TV sticks.
  */
 function playerPage(videoId: string, tv: boolean) {
   const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&iv_load_policy=3&controls=1&fs=1&enablejsapi=1&origin=${encodeURIComponent(APP_ORIGIN)}`;
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;left:0;top:0;border:0;width:100%;height:100%;transform-origin:0 0}</style>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;left:0;top:0;border:0;width:100%;height:100%;transform-origin:0 0;will-change:transform}</style>
 </head><body><iframe id="p" src="${src}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
 <script>
 var f=document.getElementById("p"),small=${tv ? TV_PLAYER_WIDTH : 0};
@@ -29,7 +29,10 @@ function fit(){if(!small)return;var w=window.innerWidth,h=window.innerHeight;if(
 f.style.width=small+"px";f.style.height=Math.round(small*h/w)+"px";f.style.transform="scale("+(w/small)+")";}
 fit();window.addEventListener("resize",fit);
 function send(func,args){try{f.contentWindow.postMessage(JSON.stringify({event:"command",func:func,args:args||[]}),"*");}catch(e){}}
-var n=0,t=setInterval(function(){send("unloadModule",["captions"]);send("unloadModule",["cc"]);if(++n>30)clearInterval(t);},1000);
+function disableCC(){send("unloadModule",["captions"]);send("unloadModule",["cc"]);}
+setTimeout(disableCC,1000);
+setTimeout(disableCC,3000);
+window.addEventListener("message",function(e){try{var d=JSON.parse(e.data);if(d.event==="onReady"||d.info===1)disableCC();}catch(x){}});
 </script></body></html>`;
 }
 
@@ -47,6 +50,7 @@ export function VideoPlayer({ videoId }: { videoId: string }) {
         source={{ html, baseUrl: APP_ORIGIN }}
         originWhitelist={["*"]}
         style={{ flex: 1, backgroundColor: "#000" }}
+        androidLayerType="hardware"
         allowsInlineMediaPlayback
         allowsFullscreenVideo
         mediaPlaybackRequiresUserAction={false}
