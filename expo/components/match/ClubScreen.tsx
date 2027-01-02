@@ -128,11 +128,12 @@ export function ClubScreen<T>({
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustContentInsets={false}
         contentContainerStyle={{ paddingBottom: bottom + 32 }}
-        // Keep rows mounted. Recycling them on Fire Stick makes D-pad navigation recreate items and lag.
-        removeClippedSubviews={false}
-        windowSize={11}
-        initialNumToRender={10}
-        maxToRenderPerBatch={10}
+        // Lightweight batch settings for Fire OS so the RAM doesn't fill up while scrolling with D-pad.
+        removeClippedSubviews={Platform.OS === "android"}
+        windowSize={5}
+        initialNumToRender={8}
+        maxToRenderPerBatch={6}
+        updateCellsBatchingPeriod={50}
         refreshControl={
           <RefreshControl refreshing={pulling} onRefresh={onRefresh} tintColor={cover.ink} colors={[cover[club.key]]} />
         }
