@@ -12,7 +12,6 @@ const HOUR = 3_600_000;
 const isTvDevice = looksLikeTv || (Platform.OS === "android" && Platform.isTV);
 // Look up matches sequentially on TV so the network and memory stay gentle
 const MAX_CONCURRENT = isTvDevice ? 1 : 2;
-const LOOKUP_TIMEOUT = isTvDevice ? 12_000 : 20_000;
 
 interface Entry {
   /** The video, when one was found. */
@@ -61,13 +60,6 @@ function drain() {
   }
 }
 
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms)),
-  ]);
-}
-
 /** Looks one match up. Limited concurrency so phone is faster and TV stays gentle. */
 function lookUp(match: Match): Promise<Entry | undefined> {
   const running = pending.get(match.id);
@@ -89,18 +81,14 @@ function lookUp(match: Match): Promise<Entry | undefined> {
         return;
       }
       try {
-        const video = await withTimeout(findHighlight(match), LOOKUP_TIMEOUT);
+        const video = await findHighlight(match);
         const entry: Entry = { id: video?.id, title: video?.title, at: Date.now() };
         entries = { ...entries, [match.id]: entry };
         AsyncStorage.setItem(KEY, JSON.stringify(entries)).catch(() => {});
         unreachable = false;
         resolve(entry);
       } catch {
-        // Always write a miss so the spinner stops on TV even if YouTube is slow or blocked.
-        const entry: Entry = { id: known?.id, title: known?.title, at: Date.now() };
-        entries = { ...entries, [match.id]: entry };
-        AsyncStorage.setItem(KEY, JSON.stringify(entries)).catch(() => {});
-        resolve(entry);
+        resolve(known);
       }
     } finally {
       active -= 1;
