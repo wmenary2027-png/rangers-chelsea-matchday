@@ -53,7 +53,7 @@ jobs:
             fs.writeFileSync('app.json', JSON.stringify(p, null, 2));
           "
           if ! grep -q projectId app.json; then
-            eas init --account wm202s-team --non-interactive --force || true
+            eas init --account wm202 --non-interactive --force || true
           fi
           eas build --platform android --profile preview --non-interactive --wait
           mkdir -p apk
