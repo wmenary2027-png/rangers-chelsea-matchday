@@ -33,11 +33,6 @@ declare const document: {
 };
 
 const userInterfaceStyle = Constants.expoConfig?.userInterfaceStyle ?? "light";
-const focusRing = {
-  borderWidth: 3,
-  borderColor: "#ffb300",
-  borderRadius: 12,
-} as const;
 
 const homeRoutes =
   __DEV__ && isEmbeddedWeb
@@ -60,6 +55,43 @@ export const unstable_settings = {
     return homeRoutes ? findHomeRoute(homeRoutes.keys()) : undefined;
   },
 };
+
+function Choice({
+  label,
+  selected,
+  preferred,
+  tinted,
+  onFocus,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  preferred?: boolean;
+  tinted?: boolean;
+  onFocus: () => void;
+  onPress: () => void;
+}) {
+  return (
+    <View
+      style={{
+        borderWidth: 4,
+        borderColor: selected ? "#ffb300" : "transparent",
+        borderRadius: 16,
+        padding: 3,
+      }}
+    >
+      <Button
+        hasTVPreferredFocus={preferred}
+        focusable
+        variant={tinted ? "tinted" : "default"}
+        onFocus={onFocus}
+        onPress={onPress}
+      >
+        {label}
+      </Button>
+    </View>
+  );
+}
 
 export default function RootLayout() {
   const scheme = useAppColorScheme();
@@ -145,24 +177,20 @@ export default function RootLayout() {
                           Choose how you want to use the app on this device.
                         </Text>
                         <View className="gap-3 pt-2">
-                          <Button
-                            hasTVPreferredFocus
-                            focusable
-                            style={chooserFocus === "tv" ? focusRing : undefined}
+                          <Choice
+                            label="TV & Fire Stick (Remote & Widescreen)"
+                            selected={chooserFocus === "tv"}
+                            preferred
                             onFocus={() => setChooserFocus("tv")}
                             onPress={() => setDeviceMode("tv")}
-                          >
-                            TV & Fire Stick (Remote & Widescreen)
-                          </Button>
-                          <Button
-                            focusable
-                            variant="tinted"
-                            style={chooserFocus === "phone" ? focusRing : undefined}
+                          />
+                          <Choice
+                            label="Phone (Portrait)"
+                            selected={chooserFocus === "phone"}
+                            tinted
                             onFocus={() => setChooserFocus("phone")}
                             onPress={() => setDeviceMode("phone")}
-                          >
-                            Phone (Portrait)
-                          </Button>
+                          />
                         </View>
                       </View>
                     </TVFocusGuideView>
