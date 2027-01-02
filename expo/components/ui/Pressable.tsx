@@ -1,4 +1,4 @@
-import { type Ref, useState } from "react";
+import { type Ref } from "react";
 import { Platform, Pressable as NativePressable, type PressableProps, StyleSheet, View } from "react-native";
 
 import { useTvMode } from "@/lib/device";
@@ -7,42 +7,41 @@ import { useThemeColors } from "@/lib/theme";
 type Props = PressableProps & { ref?: Ref<View>; className?: string };
 
 /**
- * The app's tappable. With a remote or a keyboard there is no finger on the screen, so whatever is selected wears a
- * bright ring; touch never shows it. Use this everywhere in place of react-native's own Pressable.
+ * Native-driven focusable pressable.
+ * Uses React Native's focus state for the ring so remote moves don't trigger a React re-render.
+ * Keeps Fire Stick D-pad navigation responsive.
  */
-export function Pressable({ children, onFocus, onBlur, ...rest }: Props) {
+export function Pressable({ children, style, onFocus, onBlur, ...rest }: Props) {
   const tv = useTvMode();
   const c = useThemeColors();
-  const [focused, setFocused] = useState(false);
-  const shown = focused && (tv || Platform.OS === "android");
-  const ring = shown ? (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 3, borderColor: c.focus, borderRadius: 10 }]} />
-  ) : null;
+  const isTv = tv || Platform.OS === "android";
+
   return (
     <NativePressable
       {...rest}
-      onFocus={(e) => {
-        setFocused(true);
-        onFocus?.(e);
-      }}
-      onBlur={(e) => {
-        setFocused(false);
-        onBlur?.(e);
-      }}
+      style={style}
+      onFocus={onFocus}
+      onBlur={onBlur}
     >
-      {typeof children === "function" ? (
-        (s) => (
+      {(state) => {
+        const ring =
+          isTv && state.focused ? (
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                { borderWidth: 3, borderColor: c.focus || "#f59e0b", borderRadius: 10, zIndex: 999 },
+              ]}
+            />
+          ) : null;
+
+        return (
           <>
-            {children(s)}
+            {typeof children === "function" ? children(state) : children}
             {ring}
           </>
-        )
-      ) : (
-        <>
-          {children}
-          {ring}
-        </>
-      )}
+        );
+      }}
     </NativePressable>
   );
 }
