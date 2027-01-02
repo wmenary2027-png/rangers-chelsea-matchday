@@ -136,13 +136,13 @@ export default function HighlightsScreen() {
           <CoverNote title="No highlights yet" detail="They appear here after the first match." />
         )
       }
-      lead={(data) => (data.results.length > 1 ? <SectionTitle>Earlier matches</SectionTitle> : null)}
+      lead={(data) => (data.results.length > 1 ? <SectionTitle>Earlier matches · Update test</SectionTitle> : null)}
       rows={(data) => data.results.slice(1)}
       renderRow={(match, club) => <Row match={match} club={club.key} />}
       keyOf={(match) => match.id}
       separator={false}
       empty=""
-      note={unreachable ? "Couldn't reach YouTube from here, so the videos are not shown yet." : "Videos from YouTube, playing here in the app. Update test."}
+      note={unreachable ? "Couldn't reach YouTube from here, so the videos are not shown yet." : "Videos from YouTube, playing here in the app."}
     />
   );
 }
