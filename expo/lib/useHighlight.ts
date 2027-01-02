@@ -7,7 +7,7 @@ import type { ClubKey, Match } from "./football";
 import { findHighlight } from "./highlights";
 import { looksLikeTv } from "./device";
 
-const KEY = "highlights:v6";
+const KEY = "highlights:v7";
 const HOUR = 3_600_000;
 const isTvDevice = looksLikeTv || (Platform.OS === "android" && Platform.isTV);
 // Look up matches sequentially on TV so the network and memory stay gentle
@@ -30,8 +30,8 @@ function isRecentRangersDundee(match: Match): boolean {
     !away.includes("united") &&
     match.home.score === 3 &&
     match.away.score === 0 &&
-    ageDays < 45 &&
-    ageDays > -1
+    ageDays < 60 &&
+    ageDays > -2
   );
 }
 
@@ -97,18 +97,23 @@ function lookUp(match: Match): Promise<Entry | undefined> {
     active += 1;
     try {
       await restore();
+
+      // Force the Dundee match immediately, ignoring any previous cache.
+      if (isRecentRangersDundee(match)) {
+        const entry: Entry = { id: DUNDEE_OVERRIDE.id, title: DUNDEE_OVERRIDE.title, at: Date.now() };
+        entries = { ...entries, [match.id]: entry };
+        AsyncStorage.setItem(KEY, JSON.stringify(entries)).catch(() => {});
+        resolve(entry);
+        return;
+      }
+
       const known = entries[match.id];
       if (settled(match, known, Date.now())) {
         resolve(known);
         return;
       }
       try {
-        let video;
-        if (isRecentRangersDundee(match)) {
-          video = DUNDEE_OVERRIDE;
-        } else {
-          video = await findHighlight(match);
-        }
+        const video = await findHighlight(match);
         const entry: Entry = { id: video?.id, title: video?.title, at: Date.now() };
         entries = { ...entries, [match.id]: entry };
         AsyncStorage.setItem(KEY, JSON.stringify(entries)).catch(() => {});
