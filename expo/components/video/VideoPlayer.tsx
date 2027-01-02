@@ -10,11 +10,12 @@ const APP_ORIGIN = "https://app.pcc2f03ea24a5462dae1ea178d86d19f4";
 
 /**
  * Full-size YouTube embed.
- * Captions forced off via cc_load_policy=0 + postMessage.
- * Prefers small (360p) quality so Fire Stick stops buffering.
+ * Captions forced off.
+ * Strong preference for small/tiny quality so Fire Stick stays smooth.
  */
 function playerPage(videoId: string) {
-  const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&iv_load_policy=3&controls=1&fs=1&enablejsapi=1&cc_load_policy=0&origin=${encodeURIComponent(APP_ORIGIN)}`;
+  // vq=small is a hint some clients still honour.
+  const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&iv_load_policy=3&controls=1&fs=1&enablejsapi=1&cc_load_policy=0&vq=small&origin=${encodeURIComponent(APP_ORIGIN)}`;
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;left:0;top:0;border:0;width:100%;height:100%}</style>
 </head><body><iframe id="p" src="${src}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
@@ -28,17 +29,19 @@ function off(){
 }
 function preferQuality(){
   send("setPlaybackQuality",["small"]);
+  send("setPlaybackQuality",["tiny"]);
 }
 setTimeout(off,800);
 setTimeout(off,2000);
 setTimeout(off,4000);
-setTimeout(preferQuality,1200);
-setTimeout(preferQuality,2500);
-setTimeout(preferQuality,4500);
+setTimeout(preferQuality,1000);
+setTimeout(preferQuality,2000);
+setTimeout(preferQuality,3500);
+setTimeout(preferQuality,5500);
 window.addEventListener("message",function(e){
   try{
     var d=JSON.parse(e.data);
-    if(d.event==="onReady"||d.info===1){ off(); preferQuality(); }
+    if(d.event==="onReady"||d.info===1||d.event==="onStateChange"){ off(); preferQuality(); }
   }catch(x){}
 });
 </script></body></html>`;
