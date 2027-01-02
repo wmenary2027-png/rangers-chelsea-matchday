@@ -57,6 +57,13 @@
       "when": 1798771867547,
       "tag": "0007_device_settings_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798860115378,
+      "tag": "0008_close_summary_direct_reads",
+      "breakpoints": true
     }
   ]
 }

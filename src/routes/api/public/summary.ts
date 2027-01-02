@@ -4,7 +4,8 @@ import { apiGet, apiHandlers } from "@/lib/api-route";
 import { MatchSummary, MatchSummaryInput } from "@/lib/api-schemas/summary";
 
 // Reads a report the once-a-minute job has already written. Nothing is written here, so asking costs nothing and
-// no sign-in is needed: a report of a public football match is not about the caller.
+// no sign-in is needed: a report of a public football match is not about the caller. The tables are closed to
+// direct reads, so this route reads them with the server's own access and answers only the fields below.
 export const Route = createFileRoute("/api/public/summary")({
   server: {
     handlers: apiHandlers(
@@ -13,10 +14,11 @@ export const Route = createFileRoute("/api/public/summary")({
         input: MatchSummaryInput,
         output: MatchSummary,
         public: true,
-        handler: async ({ input, supabase }) => {
+        handler: async ({ input }) => {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const [row, job] = await Promise.all([
-            supabase.from("match_summaries").select("summary, written_at, failed_reason, attempted_at").eq("match_id", input.matchId).maybeSingle(),
-            supabase.from("summary_job").select("paused_reason").eq("id", "summaries").maybeSingle(),
+            supabaseAdmin.from("match_summaries").select("summary, written_at, failed_reason, attempted_at").eq("match_id", input.matchId).maybeSingle(),
+            supabaseAdmin.from("summary_job").select("paused_reason").eq("id", "summaries").maybeSingle(),
           ]);
           if (row.error) throw row.error;
           if (job.error) throw job.error;
