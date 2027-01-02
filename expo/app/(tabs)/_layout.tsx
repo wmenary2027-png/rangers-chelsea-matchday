@@ -39,6 +39,7 @@ export default function TabsLayout() {
             return (
               <Pressable
                 key={tab.name}
+                hasTVPreferredFocus={active}
                 onPress={() => router.navigate(`/(tabs)/${tab.name === "index" ? "" : tab.name}` as never)}
                 className={`p-3.5 rounded-xl flex-row items-center gap-3 ${active ? "bg-primary" : "bg-transparent"}`}
               >
