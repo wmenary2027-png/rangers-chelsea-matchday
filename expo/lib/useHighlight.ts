@@ -7,33 +7,11 @@ import type { ClubKey, Match } from "./football";
 import { findHighlight } from "./highlights";
 import { looksLikeTv } from "./device";
 
-const KEY = "highlights:v7";
+const KEY = "highlights:v2";
 const HOUR = 3_600_000;
 const isTvDevice = looksLikeTv || (Platform.OS === "android" && Platform.isTV);
 // Look up matches sequentially on TV so the network and memory stay gentle
 const MAX_CONCURRENT = isTvDevice ? 1 : 2;
-
-// Only this recent match is overridden. Official clips often crash the Fire Stick WebView
-// while phone is fine. Fan upload is a normal horizontal highlights clip.
-const DUNDEE_OVERRIDE = {
-  id: "NxreE3dnH9g",
-  title: "RANGERS 3-0 DUNDEE | MIN-SU MAGIC! GERS END YEAR ON TOP!",
-};
-
-function isRecentRangersDundee(match: Match): boolean {
-  const home = (match.home.name || "").toLowerCase();
-  const away = (match.away.name || "").toLowerCase();
-  const ageDays = (Date.now() - new Date(match.date).getTime()) / 86_400_000;
-  return (
-    home.includes("rangers") &&
-    away.includes("dundee") &&
-    !away.includes("united") &&
-    match.home.score === 3 &&
-    match.away.score === 0 &&
-    ageDays < 60 &&
-    ageDays > -2
-  );
-}
 
 interface Entry {
   /** The video, when one was found. */
@@ -97,16 +75,6 @@ function lookUp(match: Match): Promise<Entry | undefined> {
     active += 1;
     try {
       await restore();
-
-      // Force the Dundee match immediately, ignoring any previous cache.
-      if (isRecentRangersDundee(match)) {
-        const entry: Entry = { id: DUNDEE_OVERRIDE.id, title: DUNDEE_OVERRIDE.title, at: Date.now() };
-        entries = { ...entries, [match.id]: entry };
-        AsyncStorage.setItem(KEY, JSON.stringify(entries)).catch(() => {});
-        resolve(entry);
-        return;
-      }
-
       const known = entries[match.id];
       if (settled(match, known, Date.now())) {
         resolve(known);
