@@ -1,7 +1,7 @@
 import { useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import type { ReactElement, ReactNode } from "react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Platform, RefreshControl, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -40,13 +40,29 @@ interface ClubScreenProps<T> {
 const skeletonRows = ["a", "b", "c", "d", "e", "f"];
 
 /** One tab's screen: the cover, then a list, for whichever club is selected. Handles waiting, failing and refreshing. */
-export function ClubScreen<T>({ hero, above, lead, rows, renderRow, keyOf, separator = true, empty, note, onPull }: ClubScreenProps<T>) {
+export function ClubScreen<T>({
+  hero,
+  above,
+  lead,
+  rows,
+  renderRow,
+  keyOf,
+  separator = true,
+  empty,
+  note,
+  onPull,
+}: ClubScreenProps<T>) {
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
   const { club } = useClub();
   const { data, loading, failed } = useClubData(club.key);
   const [pulling, setPulling] = useState(false);
   const focused = useIsFocused();
+  const listRef = useRef<FlatList>(null);
+
+  useEffect(() => {
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [club.key]);
 
   const onRefresh = useCallback(() => {
     setPulling(true);
@@ -97,6 +113,7 @@ export function ClubScreen<T>({ hero, above, lead, rows, renderRow, keyOf, separ
       {/* White status bar text over the blue cover, only while this screen is the one in view. */}
       {focused ? <StatusBar style="light" /> : null}
       <FlatList
+        ref={listRef}
         data={items}
         keyExtractor={keyOf}
         renderItem={({ item }) => renderRow(item, club)}
