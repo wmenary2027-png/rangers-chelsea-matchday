@@ -34,10 +34,6 @@ jobs:
         working-directory: expo
         run: npm install --legacy-peer-deps --prefer-offline --no-audit || npm install --legacy-peer-deps
 
-      - name: Install expo-updates
-        working-directory: expo
-        run: npx expo install expo-updates
-
       - name: Build Android APK with EAS
         id: build
         working-directory: expo
