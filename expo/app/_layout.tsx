@@ -5,8 +5,9 @@ import { BarlowCondensed_600SemiBold, BarlowCondensed_700Bold, useFonts } from "
 import Constants from "expo-constants";
 import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import * as Updates from "expo-updates";
 import { colorScheme } from "nativewind";
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -99,6 +100,27 @@ export default function RootLayout() {
   const [fontsLoaded, fontsFailed] = useFonts({ BarlowCondensed_600SemiBold, BarlowCondensed_700Bold });
   const { asking, mode } = useDevice();
   const [chooserFocus, setChooserFocus] = useState<"tv" | "phone">("tv");
+
+  // Fire Stick keeps the downloaded update for the next launch, and a home-button close is not always that launch.
+  // Check, fetch and reload on this open so the stick picks the update up without a second start.
+  useEffect(() => {
+    if (__DEV__ || Platform.OS === "web") return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const check = await Updates.checkForUpdateAsync();
+        if (cancelled || !check.isAvailable) return;
+        const fetched = await Updates.fetchUpdateAsync();
+        if (cancelled || !fetched.isNew) return;
+        await Updates.reloadAsync();
+      } catch {
+        // A failed check leaves the current version running.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Force dark theme on TV / Fire Stick so the background matches the phone.
   useLayoutEffect(() => {
