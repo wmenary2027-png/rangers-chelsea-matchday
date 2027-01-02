@@ -10,7 +10,8 @@ const APP_ORIGIN = "https://app.pcc2f03ea24a5462dae1ea178d86d19f4";
 
 /**
  * YouTube embed.
- * Iframe source is 640×360 so YouTube picks a lower stream, then CSS scales it to fill the screen.
+ * Iframe source is 640×360 so YouTube picks a lower stream, then scaled to fill the screen.
+ * Src is set only after the container has a real size. playVideo is sent after ready.
  * Captions forced off. No quality postMessage calls.
  */
 function playerPage(videoId: string) {
@@ -19,28 +20,46 @@ function playerPage(videoId: string) {
 <style>
 html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
 #wrap{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
-iframe{border:0;width:640px;height:360px;transform-origin:center center}
+iframe{border:0;width:640px;height:360px;transform-origin:center center;background:#000}
 </style>
 </head><body>
-<div id="wrap"><iframe id="p" src="${src}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+<div id="wrap"><iframe id="p" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
 <script>
 var f=document.getElementById("p");
 var wrap=document.getElementById("wrap");
+var started=false;
 function fit(){
-  var w=wrap.clientWidth||window.innerWidth||640;
-  var h=wrap.clientHeight||window.innerHeight||360;
+  var w=wrap.clientWidth||window.innerWidth||0;
+  var h=wrap.clientHeight||window.innerHeight||0;
+  if(w<100||h<100) return false;
   var scale=Math.max(w/640,h/360);
   f.style.transform="scale("+scale+")";
+  return true;
 }
-fit();
-window.addEventListener("resize",fit);
-setTimeout(fit,500);
-setTimeout(fit,1500);
 function send(func,args){try{f.contentWindow.postMessage(JSON.stringify({event:"command",func:func,args:args||[]}),"*");}catch(e){}}
 function off(){
   send("unloadModule",["captions"]);
   send("unloadModule",["cc"]);
   send("setOption",["captions","track",{}]);
+}
+function kick(){
+  if(started) return;
+  if(!fit()) return;
+  started=true;
+  f.src="${src}";
+}
+function tryStart(){ kick(); }
+tryStart();
+setTimeout(tryStart,300);
+setTimeout(tryStart,800);
+setTimeout(tryStart,1500);
+window.addEventListener("resize",function(){ if(!started) tryStart(); else fit(); });
+function onReady(){
+  fit();
+  off();
+  send("playVideo");
+  setTimeout(off,500);
+  setTimeout(function(){ send("playVideo"); },600);
 }
 setTimeout(off,800);
 setTimeout(off,2000);
@@ -48,7 +67,7 @@ setTimeout(off,4000);
 window.addEventListener("message",function(e){
   try{
     var d=JSON.parse(e.data);
-    if(d.event==="onReady"||d.info===1) off();
+    if(d.event==="onReady"||d.info===1) onReady();
   }catch(x){}
 });
 </script></body></html>`;
