@@ -7,7 +7,7 @@ import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
 import { useLayoutEffect } from "react";
-import { Modal, Platform, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { LovableApiGate } from "../components/lovable-api-gate";
@@ -120,24 +120,35 @@ export default function RootLayout() {
                 <ToastHost />
 
                 {/* First launch device selector */}
-                <Modal visible={asking} transparent animationType="fade">
-                  <View className="flex-1 items-center justify-center bg-black/80 px-6">
+                {asking ? (
+                  <View
+                    style={StyleSheet.absoluteFill}
+                    className="items-center justify-center bg-black/85 px-6 z-50"
+                  >
                     <View className="w-full max-w-md rounded-2xl bg-card p-6 border border-border gap-4">
                       <Text className="text-2xl font-bold text-foreground text-center">Choose Layout</Text>
                       <Text className="text-muted-foreground text-center text-base">
                         Choose how you want to use the app on this device.
                       </Text>
                       <View className="gap-3 pt-2">
-                        <Button onPress={() => setDeviceMode("tv")}>
+                        <Button
+                          hasTVPreferredFocus
+                          focusable
+                          onPress={() => setDeviceMode("tv")}
+                        >
                           TV & Fire Stick (Remote & Widescreen)
                         </Button>
-                        <Button variant="tinted" onPress={() => setDeviceMode("phone")}>
+                        <Button
+                          focusable
+                          variant="tinted"
+                          onPress={() => setDeviceMode("phone")}
+                        >
                           Phone (Portrait)
                         </Button>
                       </View>
                     </View>
                   </View>
-                </Modal>
+                ) : null}
               </ThemeProvider>
             </LovableSimulatorGuard>
           </LovablePreviewSafeArea>
