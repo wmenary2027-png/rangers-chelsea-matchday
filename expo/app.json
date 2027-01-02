@@ -2,7 +2,6 @@
   "expo": {
     "name": "Rangers & Chelsea",
     "slug": "pcc2f03ea24a5462dae1ea178d86d19f4",
-    "owner": "wm202",
     "version": "1.1.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -13,19 +12,6 @@
       "android",
       "web"
     ],
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
-    "updates": {
-      "url": "https://u.expo.dev/eea9e59d-f8b1-4373-b6e9-7baad2e52979",
-      "fallbackToCacheTimeout": 0,
-      "checkAutomatically": "ON_LOAD"
-    },
-    "extra": {
-      "eas": {
-        "projectId": "eea9e59d-f8b1-4373-b6e9-7baad2e52979"
-      }
-    },
     "ios": {
       "supportsTablet": false,
       "requireFullScreen": true,
@@ -50,7 +36,6 @@
       "expo-image",
       "expo-font",
       "expo-video",
-      "expo-updates",
       [
         "expo-build-properties",
         {
