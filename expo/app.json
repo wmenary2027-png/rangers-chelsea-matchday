@@ -16,8 +16,14 @@
       "policy": "appVersion"
     },
     "updates": {
+      "url": "https://u.expo.dev/eea9e59d-f8b1-4373-b6e9-7baad2e52979",
       "fallbackToCacheTimeout": 0,
       "checkAutomatically": "ON_LOAD"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "eea9e59d-f8b1-4373-b6e9-7baad2e52979"
+      }
     },
     "ios": {
       "supportsTablet": false,
